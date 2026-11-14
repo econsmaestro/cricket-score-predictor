@@ -215,14 +215,14 @@ content_type = "text/csv"
 id = "JuRQ3shOHNaQg87ZDljQV"
 uri = "file://generated-artifacts/linkedin-script/CricPredict_LinkedIn_90_Second.pdf"
 type = "pdf"
-title = "CricPredict — 90-second video script"
-description = "Updated consumer-app positioning, key match snapshots, paired error statistics and validation caveats. Voiceover on page 1; on-screen details and factual notes follow."
+title = "CricPredict LinkedIn video script — 90 seconds"
+description = "The shortened fielding and wicket-prediction video script. Also saved as generated-artifacts/linkedin-script/revised-script.txt."
 logical_id = "f512d7fe-653d-405c-8660-cd3802159e3d"
 content_hash = "sha256:4f11d2e250a5aa61c2c5584f2b9dab87b15f727f3a3b4caa96ab6a9a0ffb425c"
 size = 10004
 mtime_ms = 1794319726626
-storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:b407f9d4-a912-4514-9106-fd10bd03162e/f512d7fe-653d-405c-8660-cd3802159e3d/3d579a50-9252-48c3-93b0-f800c4120486"
-storage_version_token = "1794319773580627"
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:b407f9d4-a912-4514-9106-fd10bd03162e/f512d7fe-653d-405c-8660-cd3802159e3d/cc39d85a-278a-4d62-ad84-660e4dab171c"
+storage_version_token = "1794666890919669"
 content_type = "application/pdf"
 
 [[outputs]]
