@@ -1247,36 +1247,57 @@ def submit_feedback_form():
     
     try:
         is_positive = request.form.get('is_positive', 'true').lower() == 'true'
+        is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
         
         user_id = current_user.id
         username = current_user.display_name
         contact_email = request.form.get('contact_email', '').strip() or None
-        
-        if contact_email:
-            import re
-            if not re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]*[a-zA-Z][a-zA-Z0-9.-]*\.[a-zA-Z]{2,6}$', contact_email):
-                flash("The email address you entered doesn't look right. Please check it and try again.", "warning")
-                return redirect(url_for("index"))
-        
-        feedback = PredictionFeedback(
-            is_positive=is_positive,
-            user_id=user_id,
-            username=username,
-            reason_wrong_player=request.form.get('reason_wrong_player') == 'true',
-            reason_unrealistic=request.form.get('reason_unrealistic') == 'true',
-            reason_ui_confusing=request.form.get('reason_ui_confusing') == 'true',
-            reason_bug_error=request.form.get('reason_bug_error') == 'true',
-            feedback_text=request.form.get('feedback_text', '')[:300] if request.form.get('feedback_text') else None,
-            contact_email=contact_email,
-            venue=request.form.get('venue'),
-            match_format=request.form.get('match_format'),
-            current_score=int(request.form.get('current_score', 0)) if request.form.get('current_score') else None,
-            predicted_score=int(request.form.get('predicted_score', 0)) if request.form.get('predicted_score') else None
-        )
-        
+
+        retry_key = "_prediction_feedback_email_retry_id"
+        retry_id = request.form.get("email_retry_id", type=int)
+        feedback = None
+        if retry_id and session.get(retry_key) == retry_id:
+            feedback = db.session.get(PredictionFeedback, retry_id)
+            if feedback and feedback.user_id != user_id:
+                feedback = None
+        if feedback:
+            # Keep the already-logged feedback and let the user correct only
+            # the address, rather than creating a duplicate feedback record.
+            feedback.contact_email = contact_email
+        else:
+            feedback = PredictionFeedback(
+                is_positive=is_positive,
+                user_id=user_id,
+                username=username,
+                reason_wrong_player=request.form.get('reason_wrong_player') == 'true',
+                reason_unrealistic=request.form.get('reason_unrealistic') == 'true',
+                reason_ui_confusing=request.form.get('reason_ui_confusing') == 'true',
+                reason_bug_error=request.form.get('reason_bug_error') == 'true',
+                feedback_text=request.form.get('feedback_text', '')[:300] if request.form.get('feedback_text') else None,
+                contact_email=contact_email,
+                venue=request.form.get('venue'),
+                match_format=request.form.get('match_format'),
+                current_score=int(request.form.get('current_score', 0)) if request.form.get('current_score') else None,
+                predicted_score=int(request.form.get('predicted_score', 0)) if request.form.get('predicted_score') else None
+            )
+
         db.session.add(feedback)
         db.session.commit()
-        
+
+        email_error = None
+        if contact_email:
+            from feedback_email import validate_contact_email
+            email_valid, email_error = validate_contact_email(contact_email)
+            if not email_valid:
+                session[retry_key] = feedback.id
+                if is_ajax:
+                    return jsonify(
+                        success=False, email_error=email_error,
+                        report_saved=True, retry_id=feedback.id,
+                    ), 400
+                flash(f"Feedback saved. {email_error}", "warning")
+                return redirect(url_for("index"))
+
         if contact_email:
             try:
                 from email_responder import send_feedback_reply
@@ -1293,13 +1314,28 @@ def submit_feedback_form():
                     db.session.commit()
             except Exception as email_err:
                 app.logger.error(f"Auto-reply email error: {email_err}")
-        
+
+        session.pop(retry_key, None)
+        if is_ajax:
+            return jsonify(success=True, message="Thank you for your feedback! It helps us improve.")
         flash("Thank you for your feedback! It helps us improve.", "success")
         return redirect(url_for("index"))
     except Exception as e:
         app.logger.error(f"Feedback submission error: {str(e)}")
         flash("There was an error submitting your feedback. Please try again.", "error")
         return redirect(url_for("index"))
+
+
+@app.route("/feedback/validate-email", methods=["POST"])
+def validate_feedback_email():
+    """Validate contact email syntax and DNS mail records for inline feedback."""
+    payload = request.get_json(silent=True) or {}
+    value = payload.get("email") if isinstance(payload, dict) else None
+    value = value if value is not None else request.form.get("email", "")
+    email = value.strip() if isinstance(value, str) else value
+    from feedback_email import validate_contact_email
+    valid, error = validate_contact_email(email)
+    return jsonify(valid=valid, error=error)
 
 
 @app.route("/feedback/export", methods=["GET"])
@@ -1735,35 +1771,25 @@ def insights():
 def bug_report():
     """Handle bug report submission with optional screenshot and email notification."""
     if request.method == "GET":
-        return render_template("bug_report.html")
+        return render_template(
+            "bug_report.html",
+            email_retry_id=session.get("_bug_report_email_retry_id"),
+        )
 
     import os
     import json
     import uuid
 
-    category = request.form.get("category", "Bug")
-    title = request.form.get("title", "").strip()
-    description = request.form.get("description", "").strip()
-    contact_email = request.form.get("contact_email", "").strip() or None
-    
-    if contact_email:
-        import re
-        if not re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]*[a-zA-Z][a-zA-Z0-9.-]*\.[a-zA-Z]{2,6}$', contact_email):
-            is_ajax_check = (request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-                       or request.accept_mimetypes.best == 'application/json'
-                       or request.headers.get('Sec-Fetch-Mode') in ('cors', 'no-cors')
-                       or 'fetch' in request.headers.get('Sec-Fetch-Dest', ''))
-            if is_ajax_check:
-                return jsonify({"success": False, "error": "The email address you entered doesn't look right. Please check it and try again."}), 400
-            flash("The email address you entered doesn't look right. Please check it and try again.", "warning")
-            return redirect(url_for('bug_report'))
-    
-    include_diagnostics = "include_diagnostics" in request.form
-
     is_ajax = (request.headers.get('X-Requested-With') == 'XMLHttpRequest'
                or request.accept_mimetypes.best == 'application/json'
                or request.headers.get('Sec-Fetch-Mode') in ('cors', 'no-cors')
                or 'fetch' in request.headers.get('Sec-Fetch-Dest', ''))
+    category = request.form.get("category", "Bug")
+    title = request.form.get("title", "").strip()
+    description = request.form.get("description", "").strip()
+    contact_email = request.form.get("contact_email", "").strip() or None
+
+    include_diagnostics = "include_diagnostics" in request.form
 
     if not title or not description:
         if is_ajax:
@@ -1771,8 +1797,14 @@ def bug_report():
         flash("Title and description are required.", "error")
         return redirect(url_for('bug_report'))
 
+    retry_key = "_bug_report_email_retry_id"
+    retry_id = request.form.get("email_retry_id", type=int)
+    existing_report = None
+    if retry_id and session.get(retry_key) == retry_id:
+        existing_report = db.session.get(BugReport, retry_id)
+
     diagnostics_data = None
-    if include_diagnostics:
+    if include_diagnostics and not existing_report:
         diagnostics_data = json.dumps({
             "url": request.form.get("diagnostics_url", ""),
             "user_agent": request.form.get("diagnostics_ua", ""),
@@ -1782,7 +1814,7 @@ def bug_report():
 
     screenshot_filename = None
     screenshot = request.files.get("screenshot")
-    if screenshot and screenshot.filename:
+    if not existing_report and screenshot and screenshot.filename:
         from werkzeug.utils import secure_filename as wz_secure
         ext = wz_secure(screenshot.filename).rsplit(".", 1)[-1].lower()
         if ext in ("png", "jpg", "jpeg", "webp"):
@@ -1799,18 +1831,35 @@ def bug_report():
     if current_user.is_authenticated:
         username = current_user.display_name
 
-    report = BugReport(
-        category=category,
-        title=title[:80],
-        description=description[:4000],
-        contact_email=contact_email,
-        include_diagnostics=include_diagnostics,
-        diagnostics_data=diagnostics_data,
-        screenshot_filename=screenshot_filename,
-        username=username
-    )
+    if existing_report:
+        report = existing_report
+        report.contact_email = contact_email
+    else:
+        report = BugReport(
+            category=category,
+            title=title[:80],
+            description=description[:4000],
+            contact_email=contact_email,
+            include_diagnostics=include_diagnostics,
+            diagnostics_data=diagnostics_data,
+            screenshot_filename=screenshot_filename,
+            username=username
+        )
     db.session.add(report)
     db.session.commit()
+
+    if contact_email:
+        from feedback_email import validate_contact_email
+        email_valid, email_error = validate_contact_email(contact_email)
+        if not email_valid:
+            session[retry_key] = report.id
+            if is_ajax:
+                return jsonify(
+                    success=False, email_error=email_error,
+                    report_saved=True, retry_id=report.id,
+                ), 400
+            flash(f"Feedback saved. {email_error}", "warning")
+            return redirect(url_for("bug_report"))
 
     if is_ajax:
         response = jsonify({"success": True})
@@ -1830,6 +1879,7 @@ def bug_report():
         except Exception as email_err:
             app.logger.error(f"Bug report auto-reply email error: {email_err}")
 
+    session.pop(retry_key, None)
     return response
 
 

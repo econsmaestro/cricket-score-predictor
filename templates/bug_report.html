@@ -10,7 +10,8 @@
     </div>
 
     <div id="feedbackForm" class="feedback-form-card">
-        <form id="bugReportForm" enctype="multipart/form-data" method="POST" action="/bug-report">
+        <form id="bugReportForm" enctype="multipart/form-data" method="POST" action="/bug-report" novalidate>
+            <input type="hidden" name="email_retry_id" id="emailRetryId" value="{{ email_retry_id or '' }}">
             <div class="mb-4">
                 <label class="form-label fw-semibold">Category <span class="text-danger">*</span></label>
                 <div class="category-pills d-flex flex-wrap gap-2">
@@ -55,8 +56,8 @@
 
             <div class="mb-4">
                 <label class="form-label fw-semibold">Contact Email (optional)</label>
-                <input type="email" name="contact_email" id="contactEmail" class="form-control" placeholder="your@email.com - only if you want a response">
-                <div id="emailError" class="text-danger small mt-1 d-none" style="font-weight:500;">Please enter a valid email address (e.g. name@gmail.com)</div>
+                <input type="email" name="contact_email" id="contactEmail" class="form-control" placeholder="your@email.com - only if you want a response" aria-describedby="emailError">
+                <div id="emailError" class="text-danger small mt-1 d-none" style="font-weight:500;" aria-live="polite"></div>
             </div>
 
             <div class="diagnostics-toggle mb-4">
@@ -183,12 +184,48 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const emailInput = document.getElementById('contactEmail');
     const emailError = document.getElementById('emailError');
-    const emailRegex = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]*[a-zA-Z][a-zA-Z0-9.\-]*\.[a-zA-Z]{2,6}$/;
+    const retryInput = document.getElementById('emailRetryId');
+    let emailCheckSequence = 0;
+
+    async function validateEmailLive() {
+        emailInput.value = emailInput.value.trim();
+        const sequence = ++emailCheckSequence;
+        if (!emailInput.value) {
+            emailInput.classList.remove('is-invalid');
+            emailError.classList.add('d-none');
+            return true;
+        }
+        try {
+            const response = await fetch('/feedback/validate-email', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({email: emailInput.value})
+            });
+            const result = await response.json();
+            if (sequence !== emailCheckSequence) return true;
+            if (!result.valid) {
+                emailInput.classList.add('is-invalid');
+                emailError.textContent = result.error;
+                emailError.classList.remove('d-none');
+                return false;
+            }
+        } catch (_) {
+            // A lookup request failure is fail-open; submission checks again server-side.
+        }
+        if (sequence === emailCheckSequence) {
+            emailInput.classList.remove('is-invalid');
+            emailError.classList.add('d-none');
+        }
+        return true;
+    }
+
+    emailInput.addEventListener('blur', validateEmailLive);
 
     emailInput.addEventListener('input', function() {
-        if (this.value && !emailRegex.test(this.value)) {
-            this.classList.add('is-invalid');
-            emailError.classList.remove('d-none');
+        emailCheckSequence++;
+        if (this.value.trim()) {
+            this.classList.remove('is-invalid');
+            emailError.classList.add('d-none');
         } else {
             this.classList.remove('is-invalid');
             emailError.classList.add('d-none');
@@ -197,14 +234,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     document.getElementById('bugReportForm').addEventListener('submit', function(e) {
         e.preventDefault();
-
-        if (emailInput.value && !emailRegex.test(emailInput.value)) {
-            emailInput.classList.add('is-invalid');
-            emailError.classList.remove('d-none');
-            emailInput.focus();
-            return;
-        }
-
+        emailInput.value = emailInput.value.trim();
+        emailCheckSequence++;
         const btn = document.getElementById('submitBtn');
         btn.disabled = true;
         btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Submitting...';
@@ -224,18 +255,19 @@ document.addEventListener('DOMContentLoaded', function() {
         })
         .then(resp => resp.json().then(data => ({ ok: resp.ok, data })))
         .then(({ ok, data }) => {
-            if (data.success) {
+            if (data.email_error) {
+                emailInput.classList.add('is-invalid');
+                emailError.textContent = data.email_error;
+                emailError.classList.remove('d-none');
+                retryInput.value = data.retry_id || '';
+                emailInput.focus();
+                btn.disabled = false;
+                btn.innerHTML = 'Submit Feedback';
+            } else if (ok && data.success) {
                 document.getElementById('feedbackForm').classList.add('d-none');
                 document.getElementById('successOverlay').classList.remove('d-none');
             } else {
-                if (data.error && data.error.toLowerCase().includes('email')) {
-                    emailInput.classList.add('is-invalid');
-                    emailError.textContent = data.error;
-                    emailError.classList.remove('d-none');
-                    emailInput.focus();
-                } else {
-                    alert(data.error || 'Something went wrong. Please try again.');
-                }
+                alert(data.error || 'Something went wrong. Please try again.');
                 btn.disabled = false;
                 btn.innerHTML = 'Submit Feedback';
             }
