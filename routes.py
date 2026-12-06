@@ -158,6 +158,7 @@ ADDITIONAL_VENUE_COUNTRIES = {
     "P. Saravanamuttu Stadium, Colombo": "Sri Lanka",
     "De Saram Oval, Colombo": "Sri Lanka",
     "Rangiri Dambulla Stadium, Dambulla": "Sri Lanka",
+    "Maharaja Yadavindra Singh International Cricket Stadium, Mullanpur": "India",
     "Thiruvananthapuram International Cricket Stadium, Thiruvananthapuram": "India",
     "Greenfield International Stadium, Thiruvananthapuram": "India",
     "Barsapara Cricket Stadium, Guwahati": "India",
@@ -575,41 +576,92 @@ def api_refresh_live_matches():
             "matches": []
         }), 500
 
+# Words shared by many grounds ("International Cricket Stadium", "New ...").
+# They say nothing about which ground it is, so they must not count towards
+# a fuzzy match — otherwise an unlisted ground gets swapped for an unrelated
+# one abroad (e.g. New Chandigarh -> Nassau County, New York).
+_GENERIC_VENUE_WORDS = {
+    '', 'the', 'of', 'at', 'in', 'and', '&', '-',
+    'international', 'cricket', 'stadium', 'ground', 'grounds', 'oval',
+    'park', 'club', 'sports', 'sport', 'complex', 'academy', 'association',
+    'national', 'new', 'city', 'centre', 'center', 'field', 'arena',
+    'st', 'saint', 'town', 'road', 'memorial', 'municipal', 'university',
+}
+
+
+def _normalize_venue_text(text):
+    text = re.sub(r'\s+', ' ', (text or '').lower()).strip()
+    text = re.sub(r'\.(?!\s)', '. ', text)
+    return re.sub(r'\s+', ' ', text).strip()
+
+
+def _distinctive_venue_words(text):
+    words = set(text.lower().replace(',', ' ').replace('.', ' ').split())
+    return words - _GENERIC_VENUE_WORDS
+
+
+def match_live_venue(raw_venue):
+    """Map a scraped live-match venue name onto a known venue.
+
+    Returns the known venue name, or None when no ground matches closely
+    enough (the caller then keeps the scraped name as-is).
+    """
+    venue_name = re.sub(r'\s+', ' ', raw_venue or '').strip()
+    if not venue_name:
+        return None
+    # Main venues (with full venue stats) are tried first; the extended list
+    # only fills in grounds the main list doesn't know.
+    extended = [v for v in ADDITIONAL_VENUE_COUNTRIES if v not in ALL_VENUES]
+    for candidates in (list(ALL_VENUES), extended):
+        matched = _match_venue_in(venue_name, candidates)
+        if matched:
+            return matched
+    return None
+
+
+def _match_venue_in(venue_name, candidates):
+    vn_lower = venue_name.lower()
+    vn_normalized = _normalize_venue_text(venue_name)
+    for v in candidates:
+        vl = v.lower()
+        if vn_normalized == _normalize_venue_text(v) or vn_lower in vl or vl in vn_lower:
+            return v
+
+    vn_all = set(vn_lower.replace(',', ' ').replace('.', ' ').split()) - {'', 'the', 'of', 'at', 'in'}
+    vn_words = _distinctive_venue_words(vn_lower)
+    vn_city = vn_lower.split(',')[-1].strip() if ',' in vn_lower else ''
+    best_key, best_v = (0, 0), None
+    for v in candidates:
+        vl = v.lower()
+        distinctive = len(vn_words & _distinctive_venue_words(vl))
+        if distinctive == 0:
+            # Only generic words in common: not evidence of the same ground.
+            continue
+        v_city = vl.split(',')[-1].strip() if ',' in vl else ''
+        total = len(vn_all & set(vl.replace(',', ' ').replace('.', ' ').split()))
+        if v_city and vn_city and v_city == vn_city:
+            total += 2
+        key = (distinctive, total)
+        if total >= 2 and key > best_key:
+            best_key, best_v = key, v
+    return best_v
+
+
+def live_venue_timezone(venue):
+    """Timezone for a matched venue, including grounds from the extended list."""
+    if venue not in ALL_VENUES and venue in ADDITIONAL_VENUE_COUNTRIES:
+        from prediction import COUNTRY_TIMEZONES
+        return COUNTRY_TIMEZONES.get(ADDITIONAL_VENUE_COUNTRIES[venue], "UTC")
+    return get_venue_timezone(venue)
+
+
 @app.route("/api/live-match/<match_id>", methods=["GET"])
 def api_match_details(match_id):
     """Get detailed data for a specific live match. Returns partial data when full details unavailable."""
     try:
         match_data = get_match_details(match_id)
         if match_data:
-            venue_name = re.sub(r'\s+', ' ', match_data.get('venue', '')).strip()
-            matched_venue = None
-            if venue_name:
-                vn_lower = venue_name.lower()
-                vn_normalized = re.sub(r'\.(?!\s)', '. ', vn_lower)
-                vn_normalized = re.sub(r'\s+', ' ', vn_normalized).strip()
-                for v in ALL_VENUES:
-                    vl = v.lower()
-                    vl_normalized = re.sub(r'\.(?!\s)', '. ', vl)
-                    vl_normalized = re.sub(r'\s+', ' ', vl_normalized).strip()
-                    if vn_normalized == vl_normalized or vn_lower == vl or vn_lower in vl or vl in vn_lower:
-                        matched_venue = v
-                        break
-                if not matched_venue:
-                    vn_words = set(vn_lower.replace(',', '').replace('.', '').split())
-                    vn_city = vn_lower.split(',')[-1].strip() if ',' in vn_lower else ''
-                    best_score, best_v = 0, None
-                    for v in ALL_VENUES:
-                        vl = v.lower()
-                        v_city = vl.split(',')[-1].strip() if ',' in vl else ''
-                        v_words = set(vl.replace(',', '').replace('.', '').split())
-                        score = len(vn_words & v_words - {'', 'the', 'of', 'at', 'in'})
-                        if v_city and vn_city and v_city == vn_city:
-                            score += 2
-                        if score > best_score:
-                            best_score = score
-                            best_v = v
-                    if best_score >= 2 and best_v:
-                        matched_venue = best_v
+            matched_venue = match_live_venue(match_data.get('venue', ''))
             if matched_venue:
                 match_data['venue'] = matched_venue
             if match_data.get('start_time_gmt') and matched_venue:
@@ -621,7 +673,7 @@ def api_match_details(match_id):
                     current_year = dt.now().year
                     gmt_dt = dt.strptime(f"{gmt_str_clean} {current_year}", "%b %d %H:%M %Y")
                     gmt_dt = pytz.utc.localize(gmt_dt)
-                    tz_name = get_venue_timezone(matched_venue)
+                    tz_name = live_venue_timezone(matched_venue)
                     venue_tz = pytz.timezone(tz_name)
                     local_dt = gmt_dt.astimezone(venue_tz)
                     match_data['start_time_local'] = local_dt.strftime("%Y-%m-%dT%H:%M")
