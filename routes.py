@@ -1333,8 +1333,30 @@ def submit_feedback_form():
                 predicted_score=int(request.form.get('predicted_score', 0)) if request.form.get('predicted_score') else None
             )
 
+        is_new_feedback = feedback.id is None
         db.session.add(feedback)
         db.session.commit()
+
+        if is_new_feedback:
+            try:
+                from owner_notifications import notify_new_prediction_feedback
+                notify_new_prediction_feedback(
+                    is_positive=feedback.is_positive,
+                    reasons=[label for flag, label in (
+                        (feedback.reason_wrong_player, "Player not found / wrong player"),
+                        (feedback.reason_unrealistic, "Prediction seems unrealistic"),
+                        (feedback.reason_ui_confusing, "UI confusing"),
+                        (feedback.reason_bug_error, "Bug / error"),
+                    ) if flag],
+                    feedback_text=feedback.feedback_text,
+                    venue=feedback.venue,
+                    match_format=feedback.match_format,
+                    predicted_score=feedback.predicted_score,
+                    contact_email=contact_email,
+                    username=username,
+                )
+            except Exception as notify_err:
+                app.logger.error(f"Owner notification error: {notify_err}")
 
         email_error = None
         if contact_email:
@@ -1903,6 +1925,17 @@ def bug_report():
         )
     db.session.add(report)
     db.session.commit()
+
+    if not existing_report:
+        try:
+            from owner_notifications import notify_new_bug_report
+            notify_new_bug_report(
+                category=category, title=title, description=description,
+                contact_email=contact_email, has_screenshot=bool(screenshot_filename),
+                username=username,
+            )
+        except Exception as notify_err:
+            app.logger.error(f"Owner notification error: {notify_err}")
 
     if contact_email:
         from feedback_email import validate_contact_email
