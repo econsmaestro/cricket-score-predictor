@@ -43,3 +43,4 @@ integrations = ["google-mail:1.0.0"]
 
 [userenv.shared]
 ADMIN_USER_ID = "38814631"
+OWNER_NOTIFICATION_EMAIL = "cricpredict.team@gmail.com"
