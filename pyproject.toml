@@ -30,4 +30,5 @@ dependencies = [
     "trafilatura>=2.0.0",
     "stripe>=7.0.0",
     "werkzeug>=3.1.4",
+    "replit-object-storage>=1.0.2",
 ]

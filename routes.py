@@ -1874,10 +1874,14 @@ def bug_report():
             file_size = screenshot.tell()
             screenshot.seek(0)
             if file_size <= 5 * 1024 * 1024:
-                upload_dir = os.path.join(app.root_path, "static", "uploads")
-                os.makedirs(upload_dir, exist_ok=True)
-                screenshot_filename = f"{uuid.uuid4().hex[:12]}.{ext}"
-                screenshot.save(os.path.join(upload_dir, screenshot_filename))
+                from screenshot_storage import save_screenshot
+                new_filename = f"{uuid.uuid4().hex[:12]}.{ext}"
+                try:
+                    save_screenshot(screenshot.read(), new_filename)
+                    screenshot_filename = new_filename
+                except Exception:
+                    # The report itself is still saved; only the image is lost.
+                    app.logger.exception("Failed to store bug-report screenshot in App Storage")
 
     username = None
     if current_user.is_authenticated:
