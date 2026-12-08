@@ -48,6 +48,7 @@ FIXES = [  # known mishearings of this project's vocabulary (edit freely)
     (r"\b(\d{2,3}) for (\d{1,2})\b(?! overs)", r"\1/\2")]
 def clean(t):
     for pat, rep in FIXES: t = re.sub(pat, rep, t, flags=re.I if "Kri" in pat else 0)
+    t = re.sub(r"\b(predicted) \1\b", r"\1", t, flags=re.I)
     return re.sub(r"\s+", " ", t).replace("fielding  ", "fielding ").strip()
 cues = []
 for s, e in chunks:
