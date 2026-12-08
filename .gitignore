@@ -7,3 +7,4 @@ backtest_cache/
 generated-artifacts/
 *.log
 presentation/video/*.mp4
+presentation/video/facecam_out/
