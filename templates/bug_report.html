@@ -12,10 +12,6 @@
     <div id="feedbackForm" class="feedback-form-card">
         <form id="bugReportForm" enctype="multipart/form-data" method="POST" action="/bug-report" novalidate>
             <input type="hidden" name="email_retry_id" id="emailRetryId" value="{{ email_retry_id or '' }}">
-            <input type="hidden" name="form_token" value="{{ form_token or '' }}">
-            <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden">
-                <label>Leave this field empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
-            </div>
             <div class="mb-4">
                 <label class="form-label fw-semibold">Category <span class="text-danger">*</span></label>
                 <div class="category-pills d-flex flex-wrap gap-2">

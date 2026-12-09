@@ -1845,11 +1845,9 @@ def insights():
 def bug_report():
     """Handle bug report submission with optional screenshot and email notification."""
     if request.method == "GET":
-        from form_protection import make_token
         return render_template(
             "bug_report.html",
             email_retry_id=session.get("_bug_report_email_retry_id"),
-            form_token=make_token(app.secret_key),
         )
 
     import os
@@ -1866,16 +1864,6 @@ def bug_report():
     contact_email = request.form.get("contact_email", "").strip() or None
 
     include_diagnostics = "include_diagnostics" in request.form
-
-    from form_protection import classify, client_ip
-    verdict, spam_reason = classify(request.form, app.secret_key, current_user.is_authenticated, client_ip())
-    if verdict == "drop":  # bots that fill the hidden field get a normal-looking answer and nothing is stored
-        app.logger.info("Bug report dropped: %s", spam_reason)
-        return jsonify({"success": True}) if is_ajax else redirect(url_for('bug_report'))
-    quarantined = verdict == "quarantine"
-    if quarantined:
-        app.logger.info("Bug report quarantined: %s", spam_reason)
-        category = "Spam (quarantined)"
 
     if not title or not description:
         if is_ajax:
@@ -1938,6 +1926,17 @@ def bug_report():
     db.session.add(report)
     db.session.commit()
 
+    if not existing_report:
+        try:
+            from owner_notifications import notify_new_bug_report
+            notify_new_bug_report(
+                category=category, title=title, description=description,
+                contact_email=contact_email, has_screenshot=bool(screenshot_filename),
+                username=username,
+            )
+        except Exception as notify_err:
+            app.logger.error(f"Owner notification error: {notify_err}")
+
     if contact_email:
         from feedback_email import validate_contact_email
         email_valid, email_error = validate_contact_email(contact_email)
@@ -1951,27 +1950,13 @@ def bug_report():
             flash(f"Feedback saved. {email_error}", "warning")
             return redirect(url_for("bug_report"))
 
-    if not quarantined:
-        # Notify the owner only once the report is clean and its reply address (if any) is valid, so a retry after fixing a typo notifies once.
-        from form_protection import owner_notification_allowed
-        try:
-            from owner_notifications import notify_new_bug_report
-            if owner_notification_allowed():
-                notify_new_bug_report(
-                    category=category, title=title, description=description,
-                    contact_email=contact_email, has_screenshot=bool(screenshot_filename),
-                    username=username,
-                )
-        except Exception as notify_err:
-            app.logger.error(f"Owner notification error: {notify_err}")
-
     if is_ajax:
         response = jsonify({"success": True})
     else:
         flash("Feedback submitted successfully! Thank you.", "success")
         response = redirect(url_for('bug_report'))
 
-    if contact_email and not quarantined:
+    if contact_email:
         try:
             from email_responder import send_bug_report_reply
             send_bug_report_reply(
