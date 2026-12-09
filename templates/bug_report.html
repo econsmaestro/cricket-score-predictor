@@ -12,6 +12,7 @@
     <div id="feedbackForm" class="feedback-form-card">
         <form id="bugReportForm" enctype="multipart/form-data" method="POST" action="/bug-report" novalidate>
             <input type="hidden" name="email_retry_id" id="emailRetryId" value="{{ email_retry_id or '' }}">
+            {% if turnstile_site_key %}<div class="cf-turnstile mb-3" data-sitekey="{{ turnstile_site_key }}" data-theme="auto"></div>{% endif %}
             <div class="mb-4">
                 <label class="form-label fw-semibold">Category <span class="text-danger">*</span></label>
                 <div class="category-pills d-flex flex-wrap gap-2">
@@ -248,6 +249,7 @@ document.addEventListener('DOMContentLoaded', function() {
             formData.append('diagnostics_time', new Date().toISOString());
         }
 
+        const resetCaptcha = () => { if (window.turnstile) { try { window.turnstile.reset(); } catch (e) {} } };
         fetch('/bug-report', {
             method: 'POST',
             body: formData,
@@ -260,6 +262,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 emailError.textContent = data.email_error;
                 emailError.classList.remove('d-none');
                 retryInput.value = data.retry_id || '';
+                resetCaptcha();
                 emailInput.focus();
                 btn.disabled = false;
                 btn.innerHTML = 'Submit Feedback';
@@ -268,16 +271,19 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('successOverlay').classList.remove('d-none');
             } else {
                 alert(data.error || 'Something went wrong. Please try again.');
+                resetCaptcha();
                 btn.disabled = false;
                 btn.innerHTML = 'Submit Feedback';
             }
         })
         .catch(() => {
             alert('Network error. Please try again.');
+            resetCaptcha();
             btn.disabled = false;
             btn.innerHTML = 'Submit Feedback';
         });
     });
 });
 </script>
+{% if turnstile_site_key %}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{% endif %}
 {% endblock %}
