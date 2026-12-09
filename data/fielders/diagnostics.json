@@ -1,0 +1,32 @@
+{
+ "mens": {
+  "innings": 25845,
+  "players": 9155,
+  "validation": {
+   "train_innings": 18303,
+   "test_innings": 7542,
+   "alpha": 1000,
+   "test_mae_rpo_with_fielding_xi": 1.3241,
+   "test_mae_rpo_without_fielding_xi": 1.3297,
+   "gain": 0.0056,
+   "corr_xi_effect_vs_unexplained": 0.1015
+  },
+  "rows": 2228,
+  "sigma_rpo": 1.252
+ },
+ "womens": {
+  "innings": 7826,
+  "players": 3390,
+  "validation": {
+   "train_innings": 4302,
+   "test_innings": 3524,
+   "alpha": 1000,
+   "test_mae_rpo_with_fielding_xi": 1.1916,
+   "test_mae_rpo_without_fielding_xi": 1.2139,
+   "gain": 0.0223,
+   "corr_xi_effect_vs_unexplained": 0.1533
+  },
+  "rows": 804,
+  "sigma_rpo": 1.126
+ }
+}
