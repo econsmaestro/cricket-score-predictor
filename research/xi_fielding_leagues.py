@@ -27,7 +27,7 @@ def main():
     a = ap.parse_args()
     fmt = "mens_t20" if a.gender == "male" else "womens_t20"
     t0 = time.time()
-    archives = ["t20s_male_json.zip" if a.gender == "male" else "t20s_female_json.zip"] + [x for x in LEAGUE_ARCHIVES if (CACHE_DIR / x).exists()]
+    archives = ["t20s_json.zip"] + [x for x in LEAGUE_ARCHIVES if (CACHE_DIR / x).exists()]
     pool, per_archive = {}, {}
     for name in archives:
         ms = read_archive(CACHE_DIR / name, "T20", a.gender)
