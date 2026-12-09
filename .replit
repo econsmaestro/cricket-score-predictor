@@ -34,7 +34,7 @@ externalPort = 80
 
 [nix]
 channel = "stable-25_05"
-packages = ["freetype", "glibcLocales", "lcms2", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "openjpeg", "tcl", "tk", "zlib"]
+packages = ["cacert", "freetype", "glibcLocales", "lcms2", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "openjpeg", "tcl", "tk", "zlib"]
 
 [agent]
 integrations = ["google-mail:1.0.0"]
@@ -43,3 +43,5 @@ integrations = ["google-mail:1.0.0"]
 
 [userenv.shared]
 ADMIN_USER_ID = "38814631"
+OWNER_NOTIFICATION_EMAIL = "cricpredict.team@gmail.com"
+GMAIL_SENDER_EMAIL = "cricpredict.team@gmail.com"

@@ -710,15 +710,17 @@
             {% else %}
             <!-- Positive Feedback Form -->
             <div class="feedback-buttons text-center mb-3" id="feedbackButtons">
-                <form action="{{ url_for('submit_feedback_form') }}" method="POST" class="d-inline">
+                <form action="{{ url_for('submit_feedback_form') }}" method="POST" class="d-inline" data-feedback-email-form novalidate>
+                    <input type="hidden" name="email_retry_id" value="">
                     <input type="hidden" name="is_positive" value="true">
                     <input type="hidden" name="venue" value="{{ match_state.venue }}">
                     <input type="hidden" name="match_format" value="{{ match_state.match_format }}">
                     <input type="hidden" name="current_score" value="{{ match_state.current_score }}">
                     <input type="hidden" name="predicted_score" value="{{ result.predicted_final_score }}">
                     <div class="d-flex align-items-center gap-2 justify-content-center mb-2">
-                        <input type="email" name="contact_email" class="form-control form-control-sm" style="max-width: 240px;" placeholder="Email for a reply (optional)">
+                        <input type="email" name="contact_email" class="form-control form-control-sm" style="max-width: 240px;" placeholder="Email for a reply (optional)" aria-describedby="positiveEmailError">
                     </div>
+                    <div id="positiveEmailError" class="text-danger small mb-2 d-none" aria-live="polite"></div>
                     <button type="submit" class="btn btn-outline-success btn-lg mx-2 feedback-btn">
                         <i class="bi bi-hand-thumbs-up-fill"></i> Yes
                     </button>
@@ -729,7 +731,8 @@
             </div>
             
             <!-- Negative Feedback Form (hidden by default) -->
-            <form action="{{ url_for('submit_feedback_form') }}" method="POST" id="negativeFeedbackForm" style="display: none;" class="mt-4">
+            <form action="{{ url_for('submit_feedback_form') }}" method="POST" id="negativeFeedbackForm" style="display: none;" class="mt-4" data-feedback-email-form novalidate>
+                <input type="hidden" name="email_retry_id" value="">
                 <input type="hidden" name="is_positive" value="false">
                 <input type="hidden" name="venue" value="{{ match_state.venue }}">
                 <input type="hidden" name="match_format" value="{{ match_state.match_format }}">
@@ -774,7 +777,8 @@
                 
                 <div class="mt-3">
                     <label for="feedbackEmail" class="form-label">Email <small class="text-muted">(optional — we'll send you a reply)</small></label>
-                    <input type="email" class="form-control" id="feedbackEmail" name="contact_email" placeholder="your@email.com">
+                    <input type="email" class="form-control" id="feedbackEmail" name="contact_email" placeholder="your@email.com" aria-describedby="negativeEmailError">
+                    <div id="negativeEmailError" class="text-danger small mt-1 d-none" aria-live="polite"></div>
                 </div>
                 
                 <div class="text-center mt-3">
@@ -786,6 +790,7 @@
                     </button>
                 </div>
             </form>
+            <div id="feedbackSubmitStatus" class="small text-success mt-3 d-none" role="status" aria-live="polite"></div>
             {% endif %}
         </div>
     </div>
@@ -799,6 +804,95 @@
 </div>
 
 <script>
+document.querySelectorAll('[data-feedback-email-form]').forEach(function(form) {
+    const emailInput = form.querySelector('input[name="contact_email"]');
+    const emailError = form.querySelector('div[aria-live="polite"]');
+    const retryInput = form.querySelector('input[name="email_retry_id"]');
+    let emailCheckSequence = 0;
+    if (!emailInput || !emailError) return;
+
+    function clearEmailError() {
+        emailInput.classList.remove('is-invalid');
+        emailError.classList.add('d-none');
+        emailError.textContent = '';
+    }
+
+    async function validateEmailLive() {
+        emailInput.value = emailInput.value.trim();
+        const sequence = ++emailCheckSequence;
+        if (!emailInput.value) {
+            clearEmailError();
+            return;
+        }
+        try {
+            const response = await fetch('/feedback/validate-email', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({email: emailInput.value})
+            });
+            const result = await response.json();
+            if (sequence !== emailCheckSequence) return;
+            if (!result.valid) {
+                emailInput.classList.add('is-invalid');
+                emailError.textContent = result.error;
+                emailError.classList.remove('d-none');
+            } else {
+                clearEmailError();
+            }
+        } catch (_) {
+            // Server validation runs again on submission; lookup failures are fail-open.
+        }
+    }
+
+    emailInput.addEventListener('blur', validateEmailLive);
+    emailInput.addEventListener('input', function() {
+        emailCheckSequence++;
+        clearEmailError();
+    });
+    form.addEventListener('submit', async function(event) {
+        event.preventDefault();
+        emailCheckSequence++;
+        emailInput.value = emailInput.value.trim();
+        const button = form.querySelector('button[type="submit"]');
+        const status = document.getElementById('feedbackSubmitStatus');
+        button.disabled = true;
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: {'X-Requested-With': 'XMLHttpRequest'}
+            });
+            const result = await response.json();
+            if (result.email_error) {
+                emailInput.classList.add('is-invalid');
+                emailError.textContent = result.email_error;
+                emailError.classList.remove('d-none');
+                retryInput.value = result.retry_id || '';
+                status.classList.remove('text-danger');
+                status.textContent = 'Your feedback is saved. Correct the email and submit again to send the confirmation.';
+                status.classList.remove('d-none');
+                emailInput.focus();
+            } else if (response.ok && result.success) {
+                document.getElementById('feedbackButtons').classList.add('d-none');
+                document.getElementById('negativeFeedbackForm').classList.add('d-none');
+                status.classList.remove('text-danger');
+                status.textContent = result.message;
+                status.classList.remove('d-none');
+            } else {
+                status.textContent = result.error || 'There was an error submitting your feedback. Please try again.';
+                status.classList.remove('d-none');
+                status.classList.add('text-danger');
+            }
+        } catch (_) {
+            status.textContent = 'Network error. Your feedback could not be submitted. Please try again.';
+            status.classList.remove('d-none');
+            status.classList.add('text-danger');
+        } finally {
+            button.disabled = false;
+        }
+    });
+});
+
 var feedbackTextEl = document.getElementById('feedbackText');
 if (feedbackTextEl) {
     feedbackTextEl.addEventListener('input', function() {

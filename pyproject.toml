@@ -6,6 +6,7 @@ requires-python = ">=3.11"
 dependencies = [
     "apscheduler>=3.11.3",
     "beautifulsoup4>=4.14.3",
+    "dnspython>=2.7.0",
     "email-validator>=2.3.0",
     "flask>=3.1.2",
     "flask-dance>=7.1.0",
@@ -29,4 +30,5 @@ dependencies = [
     "trafilatura>=2.0.0",
     "stripe>=7.0.0",
     "werkzeug>=3.1.4",
+    "replit-object-storage>=1.0.2",
 ]

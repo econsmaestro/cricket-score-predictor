@@ -158,6 +158,7 @@ ADDITIONAL_VENUE_COUNTRIES = {
     "P. Saravanamuttu Stadium, Colombo": "Sri Lanka",
     "De Saram Oval, Colombo": "Sri Lanka",
     "Rangiri Dambulla Stadium, Dambulla": "Sri Lanka",
+    "Maharaja Yadavindra Singh International Cricket Stadium, Mullanpur": "India",
     "Thiruvananthapuram International Cricket Stadium, Thiruvananthapuram": "India",
     "Greenfield International Stadium, Thiruvananthapuram": "India",
     "Barsapara Cricket Stadium, Guwahati": "India",
@@ -575,41 +576,92 @@ def api_refresh_live_matches():
             "matches": []
         }), 500
 
+# Words shared by many grounds ("International Cricket Stadium", "New ...").
+# They say nothing about which ground it is, so they must not count towards
+# a fuzzy match — otherwise an unlisted ground gets swapped for an unrelated
+# one abroad (e.g. New Chandigarh -> Nassau County, New York).
+_GENERIC_VENUE_WORDS = {
+    '', 'the', 'of', 'at', 'in', 'and', '&', '-',
+    'international', 'cricket', 'stadium', 'ground', 'grounds', 'oval',
+    'park', 'club', 'sports', 'sport', 'complex', 'academy', 'association',
+    'national', 'new', 'city', 'centre', 'center', 'field', 'arena',
+    'st', 'saint', 'town', 'road', 'memorial', 'municipal', 'university',
+}
+
+
+def _normalize_venue_text(text):
+    text = re.sub(r'\s+', ' ', (text or '').lower()).strip()
+    text = re.sub(r'\.(?!\s)', '. ', text)
+    return re.sub(r'\s+', ' ', text).strip()
+
+
+def _distinctive_venue_words(text):
+    words = set(text.lower().replace(',', ' ').replace('.', ' ').split())
+    return words - _GENERIC_VENUE_WORDS
+
+
+def match_live_venue(raw_venue):
+    """Map a scraped live-match venue name onto a known venue.
+
+    Returns the known venue name, or None when no ground matches closely
+    enough (the caller then keeps the scraped name as-is).
+    """
+    venue_name = re.sub(r'\s+', ' ', raw_venue or '').strip()
+    if not venue_name:
+        return None
+    # Main venues (with full venue stats) are tried first; the extended list
+    # only fills in grounds the main list doesn't know.
+    extended = [v for v in ADDITIONAL_VENUE_COUNTRIES if v not in ALL_VENUES]
+    for candidates in (list(ALL_VENUES), extended):
+        matched = _match_venue_in(venue_name, candidates)
+        if matched:
+            return matched
+    return None
+
+
+def _match_venue_in(venue_name, candidates):
+    vn_lower = venue_name.lower()
+    vn_normalized = _normalize_venue_text(venue_name)
+    for v in candidates:
+        vl = v.lower()
+        if vn_normalized == _normalize_venue_text(v) or vn_lower in vl or vl in vn_lower:
+            return v
+
+    vn_all = set(vn_lower.replace(',', ' ').replace('.', ' ').split()) - {'', 'the', 'of', 'at', 'in'}
+    vn_words = _distinctive_venue_words(vn_lower)
+    vn_city = vn_lower.split(',')[-1].strip() if ',' in vn_lower else ''
+    best_key, best_v = (0, 0), None
+    for v in candidates:
+        vl = v.lower()
+        distinctive = len(vn_words & _distinctive_venue_words(vl))
+        if distinctive == 0:
+            # Only generic words in common: not evidence of the same ground.
+            continue
+        v_city = vl.split(',')[-1].strip() if ',' in vl else ''
+        total = len(vn_all & set(vl.replace(',', ' ').replace('.', ' ').split()))
+        if v_city and vn_city and v_city == vn_city:
+            total += 2
+        key = (distinctive, total)
+        if total >= 2 and key > best_key:
+            best_key, best_v = key, v
+    return best_v
+
+
+def live_venue_timezone(venue):
+    """Timezone for a matched venue, including grounds from the extended list."""
+    if venue not in ALL_VENUES and venue in ADDITIONAL_VENUE_COUNTRIES:
+        from prediction import COUNTRY_TIMEZONES
+        return COUNTRY_TIMEZONES.get(ADDITIONAL_VENUE_COUNTRIES[venue], "UTC")
+    return get_venue_timezone(venue)
+
+
 @app.route("/api/live-match/<match_id>", methods=["GET"])
 def api_match_details(match_id):
     """Get detailed data for a specific live match. Returns partial data when full details unavailable."""
     try:
         match_data = get_match_details(match_id)
         if match_data:
-            venue_name = re.sub(r'\s+', ' ', match_data.get('venue', '')).strip()
-            matched_venue = None
-            if venue_name:
-                vn_lower = venue_name.lower()
-                vn_normalized = re.sub(r'\.(?!\s)', '. ', vn_lower)
-                vn_normalized = re.sub(r'\s+', ' ', vn_normalized).strip()
-                for v in ALL_VENUES:
-                    vl = v.lower()
-                    vl_normalized = re.sub(r'\.(?!\s)', '. ', vl)
-                    vl_normalized = re.sub(r'\s+', ' ', vl_normalized).strip()
-                    if vn_normalized == vl_normalized or vn_lower == vl or vn_lower in vl or vl in vn_lower:
-                        matched_venue = v
-                        break
-                if not matched_venue:
-                    vn_words = set(vn_lower.replace(',', '').replace('.', '').split())
-                    vn_city = vn_lower.split(',')[-1].strip() if ',' in vn_lower else ''
-                    best_score, best_v = 0, None
-                    for v in ALL_VENUES:
-                        vl = v.lower()
-                        v_city = vl.split(',')[-1].strip() if ',' in vl else ''
-                        v_words = set(vl.replace(',', '').replace('.', '').split())
-                        score = len(vn_words & v_words - {'', 'the', 'of', 'at', 'in'})
-                        if v_city and vn_city and v_city == vn_city:
-                            score += 2
-                        if score > best_score:
-                            best_score = score
-                            best_v = v
-                    if best_score >= 2 and best_v:
-                        matched_venue = best_v
+            matched_venue = match_live_venue(match_data.get('venue', ''))
             if matched_venue:
                 match_data['venue'] = matched_venue
             if match_data.get('start_time_gmt') and matched_venue:
@@ -621,7 +673,7 @@ def api_match_details(match_id):
                     current_year = dt.now().year
                     gmt_dt = dt.strptime(f"{gmt_str_clean} {current_year}", "%b %d %H:%M %Y")
                     gmt_dt = pytz.utc.localize(gmt_dt)
-                    tz_name = get_venue_timezone(matched_venue)
+                    tz_name = live_venue_timezone(matched_venue)
                     venue_tz = pytz.timezone(tz_name)
                     local_dt = gmt_dt.astimezone(venue_tz)
                     match_data['start_time_local'] = local_dt.strftime("%Y-%m-%dT%H:%M")
@@ -1247,36 +1299,79 @@ def submit_feedback_form():
     
     try:
         is_positive = request.form.get('is_positive', 'true').lower() == 'true'
+        is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
         
         user_id = current_user.id
         username = current_user.display_name
         contact_email = request.form.get('contact_email', '').strip() or None
-        
-        if contact_email:
-            import re
-            if not re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]*[a-zA-Z][a-zA-Z0-9.-]*\.[a-zA-Z]{2,6}$', contact_email):
-                flash("The email address you entered doesn't look right. Please check it and try again.", "warning")
-                return redirect(url_for("index"))
-        
-        feedback = PredictionFeedback(
-            is_positive=is_positive,
-            user_id=user_id,
-            username=username,
-            reason_wrong_player=request.form.get('reason_wrong_player') == 'true',
-            reason_unrealistic=request.form.get('reason_unrealistic') == 'true',
-            reason_ui_confusing=request.form.get('reason_ui_confusing') == 'true',
-            reason_bug_error=request.form.get('reason_bug_error') == 'true',
-            feedback_text=request.form.get('feedback_text', '')[:300] if request.form.get('feedback_text') else None,
-            contact_email=contact_email,
-            venue=request.form.get('venue'),
-            match_format=request.form.get('match_format'),
-            current_score=int(request.form.get('current_score', 0)) if request.form.get('current_score') else None,
-            predicted_score=int(request.form.get('predicted_score', 0)) if request.form.get('predicted_score') else None
-        )
-        
+
+        retry_key = "_prediction_feedback_email_retry_id"
+        retry_id = request.form.get("email_retry_id", type=int)
+        feedback = None
+        if retry_id and session.get(retry_key) == retry_id:
+            feedback = db.session.get(PredictionFeedback, retry_id)
+            if feedback and feedback.user_id != user_id:
+                feedback = None
+        if feedback:
+            # Keep the already-logged feedback and let the user correct only
+            # the address, rather than creating a duplicate feedback record.
+            feedback.contact_email = contact_email
+        else:
+            feedback = PredictionFeedback(
+                is_positive=is_positive,
+                user_id=user_id,
+                username=username,
+                reason_wrong_player=request.form.get('reason_wrong_player') == 'true',
+                reason_unrealistic=request.form.get('reason_unrealistic') == 'true',
+                reason_ui_confusing=request.form.get('reason_ui_confusing') == 'true',
+                reason_bug_error=request.form.get('reason_bug_error') == 'true',
+                feedback_text=request.form.get('feedback_text', '')[:300] if request.form.get('feedback_text') else None,
+                contact_email=contact_email,
+                venue=request.form.get('venue'),
+                match_format=request.form.get('match_format'),
+                current_score=int(request.form.get('current_score', 0)) if request.form.get('current_score') else None,
+                predicted_score=int(request.form.get('predicted_score', 0)) if request.form.get('predicted_score') else None
+            )
+
+        is_new_feedback = feedback.id is None
         db.session.add(feedback)
         db.session.commit()
-        
+
+        if is_new_feedback:
+            try:
+                from owner_notifications import notify_new_prediction_feedback
+                notify_new_prediction_feedback(
+                    is_positive=feedback.is_positive,
+                    reasons=[label for flag, label in (
+                        (feedback.reason_wrong_player, "Player not found / wrong player"),
+                        (feedback.reason_unrealistic, "Prediction seems unrealistic"),
+                        (feedback.reason_ui_confusing, "UI confusing"),
+                        (feedback.reason_bug_error, "Bug / error"),
+                    ) if flag],
+                    feedback_text=feedback.feedback_text,
+                    venue=feedback.venue,
+                    match_format=feedback.match_format,
+                    predicted_score=feedback.predicted_score,
+                    contact_email=contact_email,
+                    username=username,
+                )
+            except Exception as notify_err:
+                app.logger.error(f"Owner notification error: {notify_err}")
+
+        email_error = None
+        if contact_email:
+            from feedback_email import validate_contact_email
+            email_valid, email_error = validate_contact_email(contact_email)
+            if not email_valid:
+                session[retry_key] = feedback.id
+                if is_ajax:
+                    return jsonify(
+                        success=False, email_error=email_error,
+                        report_saved=True, retry_id=feedback.id,
+                    ), 400
+                flash(f"Feedback saved. {email_error}", "warning")
+                return redirect(url_for("index"))
+
         if contact_email:
             try:
                 from email_responder import send_feedback_reply
@@ -1293,13 +1388,28 @@ def submit_feedback_form():
                     db.session.commit()
             except Exception as email_err:
                 app.logger.error(f"Auto-reply email error: {email_err}")
-        
+
+        session.pop(retry_key, None)
+        if is_ajax:
+            return jsonify(success=True, message="Thank you for your feedback! It helps us improve.")
         flash("Thank you for your feedback! It helps us improve.", "success")
         return redirect(url_for("index"))
     except Exception as e:
         app.logger.error(f"Feedback submission error: {str(e)}")
         flash("There was an error submitting your feedback. Please try again.", "error")
         return redirect(url_for("index"))
+
+
+@app.route("/feedback/validate-email", methods=["POST"])
+def validate_feedback_email():
+    """Validate contact email syntax and DNS mail records for inline feedback."""
+    payload = request.get_json(silent=True) or {}
+    value = payload.get("email") if isinstance(payload, dict) else None
+    value = value if value is not None else request.form.get("email", "")
+    email = value.strip() if isinstance(value, str) else value
+    from feedback_email import validate_contact_email
+    valid, error = validate_contact_email(email)
+    return jsonify(valid=valid, error=error)
 
 
 @app.route("/feedback/export", methods=["GET"])
@@ -1735,35 +1845,25 @@ def insights():
 def bug_report():
     """Handle bug report submission with optional screenshot and email notification."""
     if request.method == "GET":
-        return render_template("bug_report.html")
+        return render_template(
+            "bug_report.html",
+            email_retry_id=session.get("_bug_report_email_retry_id"),
+        )
 
     import os
     import json
     import uuid
 
-    category = request.form.get("category", "Bug")
-    title = request.form.get("title", "").strip()
-    description = request.form.get("description", "").strip()
-    contact_email = request.form.get("contact_email", "").strip() or None
-    
-    if contact_email:
-        import re
-        if not re.match(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]*[a-zA-Z][a-zA-Z0-9.-]*\.[a-zA-Z]{2,6}$', contact_email):
-            is_ajax_check = (request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-                       or request.accept_mimetypes.best == 'application/json'
-                       or request.headers.get('Sec-Fetch-Mode') in ('cors', 'no-cors')
-                       or 'fetch' in request.headers.get('Sec-Fetch-Dest', ''))
-            if is_ajax_check:
-                return jsonify({"success": False, "error": "The email address you entered doesn't look right. Please check it and try again."}), 400
-            flash("The email address you entered doesn't look right. Please check it and try again.", "warning")
-            return redirect(url_for('bug_report'))
-    
-    include_diagnostics = "include_diagnostics" in request.form
-
     is_ajax = (request.headers.get('X-Requested-With') == 'XMLHttpRequest'
                or request.accept_mimetypes.best == 'application/json'
                or request.headers.get('Sec-Fetch-Mode') in ('cors', 'no-cors')
                or 'fetch' in request.headers.get('Sec-Fetch-Dest', ''))
+    category = request.form.get("category", "Bug")
+    title = request.form.get("title", "").strip()
+    description = request.form.get("description", "").strip()
+    contact_email = request.form.get("contact_email", "").strip() or None
+
+    include_diagnostics = "include_diagnostics" in request.form
 
     if not title or not description:
         if is_ajax:
@@ -1771,8 +1871,14 @@ def bug_report():
         flash("Title and description are required.", "error")
         return redirect(url_for('bug_report'))
 
+    retry_key = "_bug_report_email_retry_id"
+    retry_id = request.form.get("email_retry_id", type=int)
+    existing_report = None
+    if retry_id and session.get(retry_key) == retry_id:
+        existing_report = db.session.get(BugReport, retry_id)
+
     diagnostics_data = None
-    if include_diagnostics:
+    if include_diagnostics and not existing_report:
         diagnostics_data = json.dumps({
             "url": request.form.get("diagnostics_url", ""),
             "user_agent": request.form.get("diagnostics_ua", ""),
@@ -1782,7 +1888,7 @@ def bug_report():
 
     screenshot_filename = None
     screenshot = request.files.get("screenshot")
-    if screenshot and screenshot.filename:
+    if not existing_report and screenshot and screenshot.filename:
         from werkzeug.utils import secure_filename as wz_secure
         ext = wz_secure(screenshot.filename).rsplit(".", 1)[-1].lower()
         if ext in ("png", "jpg", "jpeg", "webp"):
@@ -1790,27 +1896,59 @@ def bug_report():
             file_size = screenshot.tell()
             screenshot.seek(0)
             if file_size <= 5 * 1024 * 1024:
-                upload_dir = os.path.join(app.root_path, "static", "uploads")
-                os.makedirs(upload_dir, exist_ok=True)
-                screenshot_filename = f"{uuid.uuid4().hex[:12]}.{ext}"
-                screenshot.save(os.path.join(upload_dir, screenshot_filename))
+                from screenshot_storage import save_screenshot
+                new_filename = f"{uuid.uuid4().hex[:12]}.{ext}"
+                try:
+                    save_screenshot(screenshot.read(), new_filename)
+                    screenshot_filename = new_filename
+                except Exception:
+                    # The report itself is still saved; only the image is lost.
+                    app.logger.exception("Failed to store bug-report screenshot in App Storage")
 
     username = None
     if current_user.is_authenticated:
         username = current_user.display_name
 
-    report = BugReport(
-        category=category,
-        title=title[:80],
-        description=description[:4000],
-        contact_email=contact_email,
-        include_diagnostics=include_diagnostics,
-        diagnostics_data=diagnostics_data,
-        screenshot_filename=screenshot_filename,
-        username=username
-    )
+    if existing_report:
+        report = existing_report
+        report.contact_email = contact_email
+    else:
+        report = BugReport(
+            category=category,
+            title=title[:80],
+            description=description[:4000],
+            contact_email=contact_email,
+            include_diagnostics=include_diagnostics,
+            diagnostics_data=diagnostics_data,
+            screenshot_filename=screenshot_filename,
+            username=username
+        )
     db.session.add(report)
     db.session.commit()
+
+    if not existing_report:
+        try:
+            from owner_notifications import notify_new_bug_report
+            notify_new_bug_report(
+                category=category, title=title, description=description,
+                contact_email=contact_email, has_screenshot=bool(screenshot_filename),
+                username=username,
+            )
+        except Exception as notify_err:
+            app.logger.error(f"Owner notification error: {notify_err}")
+
+    if contact_email:
+        from feedback_email import validate_contact_email
+        email_valid, email_error = validate_contact_email(contact_email)
+        if not email_valid:
+            session[retry_key] = report.id
+            if is_ajax:
+                return jsonify(
+                    success=False, email_error=email_error,
+                    report_saved=True, retry_id=report.id,
+                ), 400
+            flash(f"Feedback saved. {email_error}", "warning")
+            return redirect(url_for("bug_report"))
 
     if is_ajax:
         response = jsonify({"success": True})
@@ -1830,6 +1968,7 @@ def bug_report():
         except Exception as email_err:
             app.logger.error(f"Bug report auto-reply email error: {email_err}")
 
+    session.pop(retry_key, None)
     return response
 
 
