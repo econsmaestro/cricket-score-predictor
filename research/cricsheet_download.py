@@ -43,10 +43,11 @@ def sha256(path):
     return h.hexdigest()
 
 
-def download(name, force=False):
+def download(name, force=False, dest_dir=None):
     """Fetch one archive atomically; keep an existing copy unless force=True. Returns its path."""
-    CACHE_DIR.mkdir(exist_ok=True)
-    dest = CACHE_DIR / name
+    dest_dir = Path(dest_dir) if dest_dir else CACHE_DIR
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    dest = dest_dir / name
     if dest.exists() and not force:
         return dest
     tmp = dest.with_suffix(".zip.part")

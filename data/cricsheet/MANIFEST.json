@@ -1,0 +1,254 @@
+{
+ "downloaded_at": "2026-12-09T02:24:01+00:00",
+ "files": {
+  "mens/2001_male_json.zip": {
+   "bytes": 20717,
+   "matches": 1,
+   "sha256": "ba284c54781a5b3333f15932ade7eacd9209a05bf9fc2a37e2b738c2e12e08a0"
+  },
+  "mens/2002_male_json.zip": {
+   "bytes": 66031,
+   "matches": 5,
+   "sha256": "97d2c52ac0bdcd9e507f56b1f396ae36e79b90509f177660d34cdafe9aa22b94"
+  },
+  "mens/2003_male_json.zip": {
+   "bytes": 1175563,
+   "matches": 139,
+   "sha256": "8e630b77678a8100fc117626ccf74343e7ad89320616f0329f4f479efcf3fba6"
+  },
+  "mens/2004_male_json.zip": {
+   "bytes": 852540,
+   "matches": 96,
+   "sha256": "4190a936af7b4a9873e0cf97c840fe51eba6811971309fe03af0bc71f378210b"
+  },
+  "mens/2005_male_json.zip": {
+   "bytes": 883756,
+   "matches": 94,
+   "sha256": "def4e64c027ce95b61c63754f9587fded8b42a27843e2c8f38ec5be13bfb76a8"
+  },
+  "mens/2006_male_json.zip": {
+   "bytes": 1642108,
+   "matches": 167,
+   "sha256": "154136893f104c7b080f249dccf81911ec8a08a3c8d6a19fff767361c159d6cd"
+  },
+  "mens/2007_male_json.zip": {
+   "bytes": 1767991,
+   "matches": 219,
+   "sha256": "6a6cb917c5517029ad93e6796a79f5c60b78f5c6cac3bc568fd1a26e31b7df26"
+  },
+  "mens/2008_male_json.zip": {
+   "bytes": 1774949,
+   "matches": 215,
+   "sha256": "dd7d7737eaec09926ff1b512b040c63c49636fbe5c9e0ddd48d1952a4c37aea6"
+  },
+  "mens/2009_male_json.zip": {
+   "bytes": 2059884,
+   "matches": 263,
+   "sha256": "e83e0e9fdec938106f308302e7103a8990f7979bfca304c516538ebdcad617bf"
+  },
+  "mens/2010_male_json.zip": {
+   "bytes": 2169996,
+   "matches": 284,
+   "sha256": "f80b59df71cba3f0b0d77d2a79d577e0a809aa54b871ba0520f5e2ae28e2a34c"
+  },
+  "mens/2011_male_json.zip": {
+   "bytes": 2187508,
+   "matches": 286,
+   "sha256": "4a444cf0715b481190758d18de99dbd89d71541fe9ba676fa8f98d8ed65e2e1e"
+  },
+  "mens/2012_male_json.zip": {
+   "bytes": 2735571,
+   "matches": 392,
+   "sha256": "b168abedc7b95880099f19e5e3bb566327de44b4332fbc2cb35a344bdf99b614"
+  },
+  "mens/2013_male_json.zip": {
+   "bytes": 3264673,
+   "matches": 474,
+   "sha256": "785f6ffac4f516550758debc5add9506a547947c28071cb7dc2ab79a428f50a7"
+  },
+  "mens/2014_male_json.zip": {
+   "bytes": 6401027,
+   "matches": 796,
+   "sha256": "64391da5b28222377dd9287ad11455b5296308017760ce0dc07156d2e538b756"
+  },
+  "mens/2015_male_json.zip": {
+   "bytes": 6692283,
+   "matches": 830,
+   "sha256": "5718e9f13019917470f8188bee4fd74a016a6375485eb2baf4ffcb97ab89159e"
+  },
+  "mens/2016_male_json.zip": {
+   "bytes": 7174849,
+   "matches": 930,
+   "sha256": "c5a7b85d7785151d440c29731c600ac43ed99c540ed96b69a2c4f458e8f948ce"
+  },
+  "mens/2017_male_json.zip": {
+   "bytes": 6727031,
+   "matches": 879,
+   "sha256": "da47a64934b1cb421749904b209e759967b99ba65d21011885cd6d57dc45af5f"
+  },
+  "mens/2018_male_json.zip": {
+   "bytes": 7380714,
+   "matches": 1068,
+   "sha256": "a12a25073d89d27eaa7bf6f5e25d470fbefb8581ce436db5f9b2572308b839fa"
+  },
+  "mens/2019_male_json.zip": {
+   "bytes": 8457430,
+   "matches": 1358,
+   "sha256": "a09b92b02254e54b5f56377ff4bcc09707e87bbed108c4ec4b46507bc8cba623"
+  },
+  "mens/2020_male_json.zip": {
+   "bytes": 3811565,
+   "matches": 574,
+   "sha256": "9bfe947faf9bb24cd0abdac1ddde85331b2f94903a11b127207d810c249b8a78"
+  },
+  "mens/2021_male_json.zip": {
+   "bytes": 8313056,
+   "matches": 1296,
+   "sha256": "192fd913569e8d276f8f8a54f9283a79ac2a77917c31ab4dc23905e1e1af23e1"
+  },
+  "mens/2022_male_json.zip": {
+   "bytes": 10024696,
+   "matches": 1516,
+   "sha256": "fda3653a2d6bb6efbb2871859959fc0c32176819054a4928860f73b9ee8efbe6"
+  },
+  "mens/2023_male_json.zip": {
+   "bytes": 9360449,
+   "matches": 1450,
+   "sha256": "48fe7fbf61838aad5beced6476d7a8fd8080542fb3374446e09e7e988d0d68a0"
+  },
+  "mens/2024_male_json.zip": {
+   "bytes": 10867908,
+   "matches": 1790,
+   "sha256": "4a63faa275571650d1c81095ee668bfe687a9a15abd9a5e291fe26838db5bd24"
+  },
+  "mens/2025_male_json.zip": {
+   "bytes": 11747353,
+   "matches": 1786,
+   "sha256": "83994369a11bd2fae1c5a4948df4cca227dfc860c459fd75bb33dba09968865e"
+  },
+  "mens/2026_male_json.zip": {
+   "bytes": 11459531,
+   "matches": 1854,
+   "sha256": "e6bbf0bb510b14260fd2818d6fe43e4df9f6f3ddb73ad3467008b4d31ddfea2e"
+  },
+  "womens/2003_female_json.zip": {
+   "bytes": 29347,
+   "matches": 1,
+   "sha256": "a05b1ffc5f5ffaf0e889128c83accee3f267eee55d5504ae44c2b9fe140d3741"
+  },
+  "womens/2005_female_json.zip": {
+   "bytes": 26633,
+   "matches": 1,
+   "sha256": "64919dfabfd9341538a994e4327eaadf08088e6e178fdd89ee71ca9be8640cd7"
+  },
+  "womens/2006_female_json.zip": {
+   "bytes": 29429,
+   "matches": 1,
+   "sha256": "3a090dbb5619916bcdcab0f4f1bcc90d1e548aa4d98874cc98f45b9be9d6b8ea"
+  },
+  "womens/2007_female_json.zip": {
+   "bytes": 28341,
+   "matches": 3,
+   "sha256": "ca16cedb88c47d08c9686bcdf597534a26c40033f4de3aa9fd21c86be5fdbbca"
+  },
+  "womens/2008_female_json.zip": {
+   "bytes": 59591,
+   "matches": 6,
+   "sha256": "e26616b5d2635496ed3ed775430460d837c71c59e7fad110dd7df507630d333a"
+  },
+  "womens/2009_female_json.zip": {
+   "bytes": 62926,
+   "matches": 8,
+   "sha256": "6e3de33735bc3ad71859b0f6122b23e660173918e04a9ac86201cf03819134ee"
+  },
+  "womens/2010_female_json.zip": {
+   "bytes": 24201,
+   "matches": 4,
+   "sha256": "40b47fe78f9498bf79fba42a9375706115174ba3432e1187696e9a5cf82c71d3"
+  },
+  "womens/2011_female_json.zip": {
+   "bytes": 56819,
+   "matches": 6,
+   "sha256": "e53c3ac3d0d3809e209398497f11437894f88233dcfb2dba2a2d8dd16540ec1c"
+  },
+  "womens/2012_female_json.zip": {
+   "bytes": 185345,
+   "matches": 39,
+   "sha256": "0ec5c50f1765c1ad852809372584296cd655ba5b6d3abc2ac8b1b0a39fde40aa"
+  },
+  "womens/2013_female_json.zip": {
+   "bytes": 302790,
+   "matches": 52,
+   "sha256": "8c22ea5ea5f8edc05b199330cef8e337b203ae887f6d6fba5b1081dba19897ff"
+  },
+  "womens/2014_female_json.zip": {
+   "bytes": 322213,
+   "matches": 67,
+   "sha256": "97ec36d86d0e2c13b12bad6a9d6ef57adcaca08df9a45d3d235a8aa5545e4fef"
+  },
+  "womens/2015_female_json.zip": {
+   "bytes": 264533,
+   "matches": 53,
+   "sha256": "8342808cdf8e8bb4e217d189149fe85742e747deb8621e7dccde879ffdf2110e"
+  },
+  "womens/2016_female_json.zip": {
+   "bytes": 490690,
+   "matches": 102,
+   "sha256": "a47078378469c8b6b8bf5c83e6e82bd50b6c4897d7db3d16429e0cdc44e62a2e"
+  },
+  "womens/2017_female_json.zip": {
+   "bytes": 1011550,
+   "matches": 196,
+   "sha256": "62528e487abd67d3ea6de7141c32520178f5ae68eef1b7ec26b7a8b04797def2"
+  },
+  "womens/2018_female_json.zip": {
+   "bytes": 1046330,
+   "matches": 242,
+   "sha256": "3298632ea4be05ecee51f4228a68fabeccf0ff6ef992a2ed665a0e273654634e"
+  },
+  "womens/2019_female_json.zip": {
+   "bytes": 1288285,
+   "matches": 294,
+   "sha256": "e63f9f506b1be0ade6604abf39452aab3e44fc3011d89a2dc6c88fa8c804d224"
+  },
+  "womens/2020_female_json.zip": {
+   "bytes": 700686,
+   "matches": 154,
+   "sha256": "0ad0f88bcbdb08601c34b0e3609c88c4cf27daaba306efb55271a437f47586f2"
+  },
+  "womens/2021_female_json.zip": {
+   "bytes": 1622541,
+   "matches": 344,
+   "sha256": "0d3b02face739102b63267eff332adf2100e51c2b3874fd12fff64650282e158"
+  },
+  "womens/2022_female_json.zip": {
+   "bytes": 2283605,
+   "matches": 496,
+   "sha256": "0fc64081783b25c8c75e22dcf7ad3f93c436f167e94355c7b4c402fe6b452181"
+  },
+  "womens/2023_female_json.zip": {
+   "bytes": 2479087,
+   "matches": 559,
+   "sha256": "0f5bed264e97573d58a89faa65de8ebb3b1092862ef2b9e2d9d1bbff525e29c7"
+  },
+  "womens/2024_female_json.zip": {
+   "bytes": 2962407,
+   "matches": 651,
+   "sha256": "f1da1d080d6994a73b8aa67b11551b692e5cb5c02625732307624eb50384adbb"
+  },
+  "womens/2025_female_json.zip": {
+   "bytes": 3408032,
+   "matches": 760,
+   "sha256": "1b35c494bbea6dfdfaf14f00bcb4ed5709d9bf78cf48ac5d700145fa13e3a3d0"
+  },
+  "womens/2026_female_json.zip": {
+   "bytes": 3393594,
+   "matches": 761,
+   "sha256": "0f7d71edae7f800fb3c70aa4af790794222737cf925560393a65061ba825a126"
+  }
+ },
+ "licence": "Open Data Commons Attribution License 1.0 (ODC-By 1.0)",
+ "mens_matches": 18762,
+ "source": "https://cricsheet.org/downloads/",
+ "womens_matches": 4800
+}
