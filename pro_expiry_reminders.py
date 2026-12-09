@@ -131,7 +131,7 @@ def _build_message(expires_at):
         f"to expire on {date_label}. If you have received another reward since "
         "this reminder was scheduled, your access may have been extended. "
         "You can visit CricPredict to review your Pro access. "
-        "Questions? Email talldudeplayspiano@gmail.com."
+        "Questions? Email cricpredict.team@gmail.com."
     )
     html = (
         "<div style=\"font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#1f2937\">"
@@ -140,8 +140,8 @@ def _build_message(expires_at):
         f"<strong>{escaped_date}</strong>.</p>"
         "<p>If you received another reward after this reminder was scheduled, your "
         "access may have been extended. Visit CricPredict to review your Pro access.</p>"
-        "<p>Questions? Email <a href=\"mailto:talldudeplayspiano@gmail.com\">"
-        "talldudeplayspiano@gmail.com</a>.</p>"
+        "<p>Questions? Email <a href=\"mailto:cricpredict.team@gmail.com\">"
+        "cricpredict.team@gmail.com</a>.</p>"
         "<p style=\"font-size:12px;color:#6b7280\">This is an account-service notice, "
         "not a marketing email.</p></div>"
     )
