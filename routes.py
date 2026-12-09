@@ -1845,9 +1845,11 @@ def insights():
 def bug_report():
     """Handle bug report submission with optional screenshot and email notification."""
     if request.method == "GET":
+        import turnstile
         return render_template(
             "bug_report.html",
             email_retry_id=session.get("_bug_report_email_retry_id"),
+            turnstile_site_key=turnstile.site_key() if (turnstile.enabled() and not current_user.is_authenticated) else "",
         )
 
     import os
@@ -1864,6 +1866,16 @@ def bug_report():
     contact_email = request.form.get("contact_email", "").strip() or None
 
     include_diagnostics = "include_diagnostics" in request.form
+
+    if not current_user.is_authenticated:
+        import turnstile
+        forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        if turnstile.check(request.form.get("cf-turnstile-response"), forwarded or request.remote_addr) == "fail":
+            message = "Please complete the human check and try again. If it will not load, email cricpredict.team@gmail.com."
+            if is_ajax:
+                return jsonify({"success": False, "error": message}), 400
+            flash(message, "error")
+            return redirect(url_for('bug_report'))
 
     if not title or not description:
         if is_ajax:

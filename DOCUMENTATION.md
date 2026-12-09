@@ -365,6 +365,7 @@ gunicorn --bind 0.0.0.0:5000 --reuse-port --reload main:app
 - `REPL_ID`: Replit environment identifier (auto-set)
 - `CRICKET_API_KEY`: (Optional) CricketData.org API key
 - `GMAIL_SENDER_EMAIL`: Email sender address (cricpredict.team@gmail.com)
+- `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`: Cloudflare Turnstile human check on the public bug-report form (optional; the check is off if either is missing, and it fails open if Cloudflare is unreachable)
 - `AI_INTEGRATIONS_OPENAI_BASE_URL`: OpenAI API base URL (auto-set by Replit)
 - `AI_INTEGRATIONS_OPENAI_API_KEY`: OpenAI API key (auto-set by Replit)
 
