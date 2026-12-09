@@ -18,6 +18,21 @@ BASE_URL = "https://cricsheet.org/downloads/"
 MENS = ("t20s_male_json.zip", "odis_male_json.zip")
 WOMENS = ("t20s_female_json.zip", "odis_female_json.zip")
 MANIFEST = CACHE_DIR / "cricsheet_manifest.json"
+# Club competitions listed on https://cricsheet.org/downloads/ (all genders; code -> name). Refresh from that page if Cricsheet adds more.
+LEAGUES = {
+    "bbl": "Big Bash League", "blz": "T20 Blaze", "bpl": "Bangladesh Premier League", "bwt": "Bob Willis Trophy", "cch": "County Championship",
+    "cec": "Charlotte Edwards Cup", "cpl": "Caribbean Premier League", "ctc": "CSA T20 Challenge", "etpl": "European T20 Premier League",
+    "frb": "FairBreak Invitational Tournament", "hnd": "The Hundred", "ilt": "International League T20", "ipl": "Indian Premier League",
+    "ipo": "Inter-Provincial Limited Over Cup", "ipt": "Inter-Provincial Twenty20 Trophy", "lpl": "Lanka Premier League",
+    "mcl": "Major Clubs Limited Over Tournament", "mct": "Major Clubs T20 Tournament", "mlc": "Major League Cricket", "mlt": "Major League Tournament",
+    "msl": "Mzansi Super League", "npl": "Nepal Premier League", "ntb": "T20 Blast", "odc": "One-Day Cup (Australia)", "pks": "Plunket Shield",
+    "pro20": "CSA Pro20", "psl": "Pakistan Super League", "rhf": "Rachael Heyhoe Flint Trophy", "rlc": "One-Day Cup", "sat": "SA20", "sft": "Super 50",
+    "sma": "Syed Mushtaq Ali Trophy", "ssh": "Sheffield Shield", "ssm": "Super Smash", "wbb": "Women's Big Bash League",
+    "wcl": "Women's Caribbean Premier League", "wod": "ECB Women's One-Day Cup", "wpl": "Women's Premier League",
+    "wsl": "Women's Cricket Super League", "wtb": "Women's T20 Blast", "wtc": "Women's T20 Challenge",
+}
+LEAGUE_ARCHIVES = tuple(f"{code}_json.zip" for code in LEAGUES)
+TYPE_ARCHIVES = ("tests_json.zip", "mdms_json.zip", "odis_json.zip", "odms_json.zip", "t20s_json.zip", "it20s_json.zip")
 
 
 def sha256(path):
@@ -58,9 +73,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("archives", nargs="*", help="archive names (default: men's T20 and ODI)")
     ap.add_argument("--all", action="store_true", help="include women's T20 and ODI")
+    ap.add_argument("--leagues", action="store_true", help="every club competition listed on Cricsheet (about 40 archives)")
+    ap.add_argument("--types", action="store_true", help="the six match-type archives (Tests, multi-day, ODI, domestic one-day, T20I, non-official T20I; both genders)")
     ap.add_argument("--force", action="store_true", help="re-download even if cached")
     args = ap.parse_args()
-    names = args.archives or (MENS + (WOMENS if args.all else ()))
+    names = list(args.archives) or list(MENS + (WOMENS if args.all else ()))
+    if args.leagues:
+        names += list(LEAGUE_ARCHIVES)
+    if args.types:
+        names += list(TYPE_ARCHIVES)
     paths = []
     for name in names:
         existed = (CACHE_DIR / name).exists() and not args.force
