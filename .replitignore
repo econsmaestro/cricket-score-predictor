@@ -1,2 +1,5 @@
 backtest_cache/
 generated-artifacts/
+# Not needed to run the app; keeps the deployment small
+data/cricsheet/
+presentation/
