@@ -25,3 +25,12 @@ def client():
 def app_context():
     with app.app_context():
         yield app
+
+
+@pytest.fixture(autouse=True)
+def _bug_form_token_valid_by_default(monkeypatch):
+    """Existing form tests post directly; treat their (absent) token as valid and old enough. Tests of the protection itself restore the real check."""
+    import form_protection
+    monkeypatch.setattr(form_protection, "token_age", lambda token, secret: 10.0)
+    form_protection._hits.clear()
+    form_protection._owner_sent.clear()
