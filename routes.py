@@ -40,7 +40,8 @@ def make_session_permanent():
 def redirect_to_custom_domain():
     """301 redirect from old replit.app domain to custom domain for SEO continuity."""
     host = request.host
-    if host and "replit.app" in host:
+    # Only page views are redirected. A redirect to a POST (or to Stripe's webhook) is never followed by the sender and silently breaks the request.
+    if request.method in ("GET", "HEAD") and request.path != "/stripe/webhook" and host and "replit.app" in host:
         url = request.url.replace(host, "cricket-score-predictor.com", 1)
         return redirect(url, code=301)
 
