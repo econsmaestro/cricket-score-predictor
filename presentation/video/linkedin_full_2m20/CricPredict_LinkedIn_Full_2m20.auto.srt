@@ -1,0 +1,138 @@
+1
+00:00:00,000 --> 00:00:04,331
+Two runs off, but fielding is where I
+can't tell you the whole story.
+
+2
+00:00:04,371 --> 00:00:11,235
+I'm building CricPredict, a cricket
+prediction app for fans and only for
+entertainment purposes, not betting.
+
+3
+00:00:11,275 --> 00:00:20,610
+In the first ODI of India's 2026 tour of
+New Zealand, Virat Kohli took a
+sensational one-handed diving catch at
+second slip to dismiss Nathan Smith.
+
+4
+00:00:20,989 --> 00:00:25,826
+Rohit Sharma also made a short runout
+assist.
+
+5
+00:00:25,866 --> 00:00:29,402
+Moments like these swing a match.
+
+6
+00:00:29,442 --> 00:00:35,038
+At 84/4 after 17 overs, CricPredict
+predicted 199/7.
+
+7
+00:00:35,078 --> 00:00:38,615
+New Zealand finished 185 all out.
+
+8
+00:00:38,655 --> 00:00:40,132
+14 runs lower.
+
+9
+00:00:40,172 --> 00:00:40,782
+Later,
+
+10
+00:00:41,041 --> 00:00:45,414
+at 171/9 after 37.3 overs, it predicted
+183 all out.
+
+11
+00:00:45,454 --> 00:00:51,947
+2 runs off, which is encouraging but it
+was also over a much shorter horizon.
+
+12
+00:00:51,987 --> 00:00:59,075
+I can't prove whether fielding explained
+the gap, but the model has room to
+improve.
+
+13
+00:00:59,115 --> 00:01:01,536
+In my backtest on men's ODIs,
+
+14
+00:01:01,605 --> 00:01:03,712
+The average error is 41.5 runs.
+
+15
+00:01:03,752 --> 00:01:07,591
+Fielding is one thing that my model cannot
+see properly.
+
+16
+00:01:07,631 --> 00:01:17,773
+Today, there is just one hand-assigned
+rating that is allocated to each national
+team based on reputation rather than who
+is actually on the field.
+
+17
+00:01:17,996 --> 00:01:29,029
+I think that is part of what's holding
+accuracy back both in terms of runs and
+wickets because we know that brilliant
+fielding will save runs and potentially
+trigger an extra wicket to fall.
+
+18
+00:01:29,069 --> 00:01:34,273
+Public ball by ball data will only name
+when a fielder takes a catch or effects a
+run out.
+
+19
+00:01:34,313 --> 00:01:39,635
+It does not talk about the plays that help
+a team without necessarily resulting in a
+wicket.
+
+20
+00:01:39,837 --> 00:01:44,067
+Let's not talk about drops, misfields,
+dives and the runs saved.
+
+21
+00:01:44,107 --> 00:01:45,335
+So here's the plan.
+
+22
+00:01:45,375 --> 00:01:57,144
+I will start with what public data can
+give me that catches the run-outs that end
+in a wicket and build a fielding first
+model from that in shadow mode, knowing
+the limitations.
+
+23
+00:01:57,264 --> 00:02:09,063
+If I can get ball by ball fielding data, I
+will use it to rate the actual fielders in
+each XI and test the effect on runs and
+wickets separately using the same matches
+that appeared in my backtest.
+
+24
+00:02:09,103 --> 00:02:12,489
+If it does not beat the current model,
+nothing will ship.
+
+25
+00:02:12,529 --> 00:02:17,176
+If you hold fielding data or work at a
+data provider, feel free to message me.
+
+26
+00:02:17,216 --> 00:02:19,400
+Try CricPredict using the link below.
