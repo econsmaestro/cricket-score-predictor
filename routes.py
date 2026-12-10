@@ -2629,39 +2629,54 @@ def stripe_webhook():
 
     from stripe_helper import handle_webhook, sync_subscription_to_user
     try:
-        event = handle_webhook(payload, sig_header)
+        handle_webhook(payload, sig_header)  # verifies the signature; raises if forged
     except Exception as e:
         app.logger.warning("Stripe webhook error: %s", e)
         return jsonify({"error": str(e)}), 400
 
+    # Work on the verified payload as plain JSON. Recent stripe-python versions return objects that are no longer dicts (no .get), which made this handler fail with a 500.
+    import json as _json
+    event = _json.loads(payload)
     obj = event["data"]["object"]
 
-    if event["type"] in (
-        "customer.subscription.created",
-        "customer.subscription.updated",
-        "customer.subscription.deleted",
-    ):
-        customer_id = obj.get("customer")
-        user = User.query.filter_by(stripe_customer_id=customer_id).first()
-        if user:
-            import stripe as _stripe
-            sub = _stripe.Subscription.retrieve(obj["id"])
-            sync_subscription_to_user(user, sub)
+    try:
+        if event["type"] in (
+            "customer.subscription.created",
+            "customer.subscription.updated",
+            "customer.subscription.deleted",
+        ):
+            customer_id = obj.get("customer")
+            user = User.query.filter_by(stripe_customer_id=customer_id).first()
+            if user:
+                import stripe as _stripe
+                from stripe_helper import subscription_from_event_object
+                try:
+                    sub = _stripe.Subscription.retrieve(obj["id"])  # the live state is preferred (events can arrive out of order)
+                except Exception as fetch_err:
+                    # A failed lookup (key permissions, network, API version) must not fail the delivery: fall back to the event's own snapshot.
+                    app.logger.warning("Stripe subscription fetch failed (%s: %s); using the event payload for %s", type(fetch_err).__name__, fetch_err, event["type"])
+                    sub = subscription_from_event_object(obj)
+                sync_subscription_to_user(user, sub)
 
-    elif event["type"] == "invoice.payment_succeeded":
-        customer_id = obj.get("customer")
-        user = User.query.filter_by(stripe_customer_id=customer_id).first()
-        if user and not user.is_pro:
-            user.is_pro = True
-            db.session.commit()
+        elif event["type"] == "invoice.payment_succeeded":
+            customer_id = obj.get("customer")
+            user = User.query.filter_by(stripe_customer_id=customer_id).first()
+            if user and not user.is_pro:
+                user.is_pro = True
+                db.session.commit()
 
-    elif event["type"] == "invoice.payment_failed":
-        customer_id = obj.get("customer")
-        user = User.query.filter_by(stripe_customer_id=customer_id).first()
-        if user:
-            user.subscription_status = "past_due"
-            user.is_pro = False
-            db.session.commit()
+        elif event["type"] == "invoice.payment_failed":
+            customer_id = obj.get("customer")
+            user = User.query.filter_by(stripe_customer_id=customer_id).first()
+            if user:
+                user.subscription_status = "past_due"
+                user.is_pro = False
+                db.session.commit()
+    except Exception as err:
+        db.session.rollback()
+        app.logger.exception("Stripe webhook processing failed for %s (%s)", event.get("type"), event.get("id"))
+        # Only Stripe (signature verified) can reach this point, so the cause is safe to return: it shows up in the dashboard's delivery log.
+        return jsonify({"error": "processing failed", "event_type": event.get("type"), "exception": type(err).__name__, "detail": str(err)[:300]}), 500
 
     return jsonify({"status": "ok"})
 

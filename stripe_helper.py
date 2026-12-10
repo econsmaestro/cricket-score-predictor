@@ -125,8 +125,31 @@ def handle_webhook(payload: bytes, sig_header: str):
     return stripe.Webhook.construct_event(payload, sig_header, WEBHOOK_SECRET)
 
 
+def subscription_period_end(subscription):
+    """Current period end as a Unix time, whichever Stripe API version produced the object.
+
+    Older API versions put it on the subscription; newer ones (2025 onward) only on each subscription item. Works on Stripe objects and plain dicts."""
+    def get(obj, key, default=None):
+        try:
+            return obj[key] if isinstance(obj, dict) else getattr(obj, key, default)
+        except (KeyError, TypeError):
+            return default
+    end = get(subscription, "current_period_end")
+    if end:
+        return end
+    items = get(get(subscription, "items") or {}, "data") or []
+    ends = [get(i, "current_period_end") for i in items if get(i, "current_period_end")]
+    return max(ends) if ends else None
+
+
+def subscription_from_event_object(obj):
+    """A minimal subscription-like record built from the webhook's own payload, used if fetching the live subscription from Stripe fails."""
+    from types import SimpleNamespace
+    return SimpleNamespace(id=obj["id"], status=obj.get("status"), current_period_end=subscription_period_end(obj))
+
+
 def sync_subscription_to_user(user, subscription):
-    """Update User model fields from a Stripe Subscription object.
+    """Update User model fields from a Stripe Subscription object (or the minimal record above).
 
     Call this from the webhook handler whenever a subscription event arrives.
 
@@ -135,14 +158,14 @@ def sync_subscription_to_user(user, subscription):
         subscription: stripe.Subscription object.
     """
     from app import db
-    from datetime import datetime
+    from datetime import datetime, timezone
 
     user.stripe_subscription_id = subscription.id
     user.subscription_status = subscription.status
     user.is_pro = subscription.status in ("active", "trialing")
 
-    period_end = getattr(subscription, "current_period_end", None)
+    period_end = subscription_period_end(subscription)
     if period_end:
-        user.subscription_period_end = datetime.utcfromtimestamp(period_end)
+        user.subscription_period_end = datetime.fromtimestamp(period_end, tz=timezone.utc).replace(tzinfo=None)
 
     db.session.commit()
