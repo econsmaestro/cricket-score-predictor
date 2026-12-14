@@ -46,7 +46,7 @@ class FakeStripe:
     def sub_retrieve(self, sid, **kw):
         if sid not in self.subs:
             raise stripe.error.InvalidRequestError("no such subscription", "id")
-        return dict(self.subs[sid], latest_invoice={"object": "invoice", "payment_intent": {"status": "processing" if self.processing else "succeeded"}})
+        return dict(self.subs[sid], latest_invoice={"object": "invoice", "id": "in_latest", "payment_intent": {"status": "processing" if self.processing else "succeeded"}})
 
     def sub_list(self, **kw):
         if self.fail_list:
@@ -200,3 +200,39 @@ def test_genuinely_failed_payment_still_removes_pro(fake, pro_user, monkeypatch)
 def test_cancelling_a_duplicate_does_not_remove_pro(fake, pro_user):
     r = hook({"id": "evt_3", "type": "customer.subscription.deleted", "data": {"object": {"id": "sub_duplicate", "customer": CUS, "status": "canceled"}}})
     assert r.status_code == 200 and stored(pro_user)[1:] == ("sub_keep", "active", True)
+
+
+# --- newer API shape: the invoice has no payment_intent field; payments come from the InvoicePayment API (documented shape, not captured from your account) ---
+
+NEW_INVOICE = {"object": "invoice", "id": "in_1", "customer": CUS, "status": "open", "parent": {"type": "subscription_details"}}  # no "payment_intent" key
+
+
+def invoice_payments(status):
+    return SimpleNamespace(data=[{"object": "invoice_payment", "invoice": "in_1", "status": "open",
+                                  "payment": {"type": "payment_intent", "payment_intent": {"id": "pi_1", "status": status}}}])
+
+
+@pytest.mark.parametrize("status,expected", [("processing", True), ("requires_payment_method", False), ("succeeded", False)])
+def test_processing_detected_on_new_api_invoice_without_payment_intent(monkeypatch, status, expected):
+    monkeypatch.setattr(stripe.InvoicePayment, "list", staticmethod(lambda **kw: invoice_payments(status)))
+    assert stripe_helper.payment_is_processing(NEW_INVOICE) is expected
+
+
+def test_processing_detected_when_only_a_payment_intent_id_is_listed(monkeypatch):
+    payments = SimpleNamespace(data=[{"payment": {"type": "payment_intent", "payment_intent": "pi_9"}}])
+    monkeypatch.setattr(stripe.InvoicePayment, "list", staticmethod(lambda **kw: payments))
+    monkeypatch.setattr(stripe.PaymentIntent, "retrieve", staticmethod(lambda i: SimpleNamespace(status="processing")))
+    assert stripe_helper.payment_is_processing(NEW_INVOICE) is True
+
+
+def test_unreadable_payment_state_is_not_treated_as_processing(monkeypatch):
+    def boom(**kw):
+        raise stripe.error.APIConnectionError("down")
+    monkeypatch.setattr(stripe.InvoicePayment, "list", staticmethod(boom))
+    assert stripe_helper.payment_is_processing(NEW_INVOICE) is False
+
+
+def test_new_api_failed_event_keeps_pro_while_processing(fake, pro_user, monkeypatch):
+    monkeypatch.setattr(stripe.InvoicePayment, "list", staticmethod(lambda **kw: invoice_payments("processing")))
+    r = hook({"id": "evt_4", "type": "invoice.payment_failed", "data": {"object": NEW_INVOICE}})
+    assert r.status_code == 200 and stored(pro_user)[2:] == ("active", True)

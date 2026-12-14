@@ -100,23 +100,41 @@ def find_existing_subscription(user):
     return live[0]  # the oldest is the one to keep
 
 
+def _invoice_payment_intent_statuses(invoice):
+    """Statuses of the PaymentIntents behind an invoice, for either shape of Stripe API.
+
+    Older API versions put `payment_intent` directly on the invoice. Newer ones (2025 onward, including your 2026-08-26 webhook version) removed it: the invoice has no such field and its payments are listed through the InvoicePayment API instead (each has payment.type == "payment_intent" and payment.payment_intent).
+    """
+    pi = _field(invoice, "payment_intent")
+    if pi:
+        pi = stripe.PaymentIntent.retrieve(pi) if isinstance(pi, str) else pi
+        return [_field(pi, "status")]
+    payments = stripe.InvoicePayment.list(invoice=_field(invoice, "id"), expand=["data.payment.payment_intent"])
+    statuses = []
+    for item in _field(payments, "data") or []:
+        payment = _field(item, "payment") or {}
+        if _field(payment, "type") != "payment_intent":
+            continue
+        pi = _field(payment, "payment_intent")
+        pi = stripe.PaymentIntent.retrieve(pi) if isinstance(pi, str) else pi
+        statuses.append(_field(pi, "status"))
+    return statuses
+
+
 def payment_is_processing(subscription_or_invoice) -> bool:
     """True while a renewal payment is in flight (for example the ~26 hour pre-debit window of India e-mandates).
 
-    "processing" is pending, not failed: nobody should be asked to pay again and Pro must not be removed.
+    "processing" is pending, not failed: nobody should be asked to pay again and Pro must not be removed. If the state can't be determined this returns False, so the normal failed-payment flow applies.
     """
     try:
         if _field(subscription_or_invoice, "object") == "invoice":
             invoice = subscription_or_invoice
         else:
-            sub = stripe.Subscription.retrieve(_field(subscription_or_invoice, "id"), expand=["latest_invoice.payment_intent"])
+            sub = stripe.Subscription.retrieve(_field(subscription_or_invoice, "id"), expand=["latest_invoice"])
             invoice = _field(sub, "latest_invoice")
-        pi = _field(invoice, "payment_intent")
-        if isinstance(pi, str):
-            pi = stripe.PaymentIntent.retrieve(pi)
-        return _field(pi, "status") == "processing"
+        return "processing" in _invoice_payment_intent_statuses(invoice)
     except Exception:
-        return False  # unknown: treat as not processing and let the normal flow decide
+        return False
 
 
 def create_checkout_session(user, success_url: str, cancel_url: str) -> stripe.checkout.Session:
