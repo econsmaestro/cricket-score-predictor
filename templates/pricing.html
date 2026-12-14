@@ -57,12 +57,18 @@
             <form method="POST" action="{{ url_for('subscription_portal') }}">
               <button type="submit" class="btn btn-outline-warning w-100">Manage subscription</button>
             </form>
+          {% elif current_user.is_authenticated and current_user.subscription_status in ('past_due', 'incomplete') %}
+            <div class="alert alert-info mb-3 py-2">You're already subscribed to Matchday Pro. If a payment is still processing (some banks take about a day), there's nothing more to do.</div>
+            <form method="POST" action="{{ url_for('subscription_portal') }}">
+              <button type="submit" class="btn btn-outline-warning w-100">Manage subscription</button>
+            </form>
           {% elif stripe_configured %}
-            <form method="POST" action="{{ url_for('subscribe') }}">
+            <form method="POST" action="{{ url_for('subscribe') }}" onsubmit="var b=this.querySelector('button');if(b.disabled){return false;}b.disabled=true;b.innerHTML='<span class=&quot;spinner-border spinner-border-sm me-2&quot;></span>Starting checkout…';">
               <button type="submit" class="btn btn-warning w-100 fw-bold py-2">
                 <i class="bi bi-lightning-fill me-1"></i>Start 7-day free trial
               </button>
             </form>
+            <script>window.addEventListener('pageshow',function(e){if(e.persisted){var b=document.querySelector('form[action$="/subscribe"] button');if(b){b.disabled=false;b.innerHTML='<i class="bi bi-lightning-fill me-1"></i>Start 7-day free trial';}}});</script>
             <p class="text-center text-muted small mt-2">No charge for 7 days · SGD 3.99/mo after</p>
           {% else %}
             <button class="btn btn-warning w-100 fw-bold py-2" disabled>

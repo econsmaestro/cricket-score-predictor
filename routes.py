@@ -2572,7 +2572,10 @@ def subscribe():
         session["next_url"] = url_for('pricing')
         return redirect(url_for("auth_options"))
 
-    from stripe_helper import create_checkout_session, is_configured
+    from stripe_helper import (
+        SubscriptionLookupError, create_checkout_session, find_existing_subscription,
+        is_configured, payment_is_processing, sync_subscription_to_user, get_or_create_customer,
+    )
     if not is_configured():
         flash("Payment system is not configured yet. Please check back soon.", "warning")
         return redirect(url_for('pricing'))
@@ -2583,9 +2586,29 @@ def subscribe():
     cancel_url = url_for('subscription_cancel', _external=True)
 
     try:
-        checkout = create_checkout_session(current_user, success_url, cancel_url)
+        get_or_create_customer(current_user)  # idempotent; committed before the row lock below
+        # Serialise concurrent requests for this user so the check below and the creation cannot interleave.
+        locked = User.query.filter_by(id=current_user.id).with_for_update().one()
+        existing = find_existing_subscription(locked)
+        if existing:
+            if existing["id"] != locked.stripe_subscription_id or existing["status"] != locked.subscription_status:
+                sync_subscription_to_user(locked, existing)  # Stripe wins over the local record
+            if payment_is_processing(existing):
+                flash("Your Matchday Pro payment is being processed. This can take about a day for some banks, so there's nothing more to do.", "info")
+            else:
+                flash("You're already subscribed to Matchday Pro. Manage it from your account on this page.", "info")
+            db.session.commit()
+            return redirect(url_for('pricing'))
+        checkout = create_checkout_session(locked, success_url, cancel_url)
+        db.session.commit()
         return redirect(checkout.url, code=303)
+    except SubscriptionLookupError:
+        db.session.rollback()
+        flash("We couldn't check your subscription just now, so we haven't started a new one. Please try again in a moment.", "warning")
+        return redirect(url_for('pricing'))
     except Exception as e:
+        db.session.rollback()
+        app.logger.exception("Checkout failed")
         flash(f"Could not start checkout: {e}", "danger")
         return redirect(url_for('pricing'))
 
@@ -2647,7 +2670,14 @@ def stripe_webhook():
         ):
             customer_id = obj.get("customer")
             user = User.query.filter_by(stripe_customer_id=customer_id).first()
-            if user:
+            stale_duplicate = bool(
+                user and event["type"] == "customer.subscription.deleted"
+                and user.stripe_subscription_id and user.stripe_subscription_id != obj["id"]
+                and user.subscription_status in ("active", "trialing", "past_due")
+            )
+            if stale_duplicate:
+                app.logger.info("Ignoring deletion of %s: the user's current subscription is %s", obj["id"], user.stripe_subscription_id)
+            elif user:
                 import stripe as _stripe
                 from stripe_helper import subscription_from_event_object
                 try:
@@ -2668,7 +2698,10 @@ def stripe_webhook():
         elif event["type"] == "invoice.payment_failed":
             customer_id = obj.get("customer")
             user = User.query.filter_by(stripe_customer_id=customer_id).first()
-            if user:
+            from stripe_helper import payment_is_processing
+            if user and payment_is_processing(obj):
+                app.logger.info("Payment for %s is still processing; not treating it as failed", obj.get("id"))
+            elif user:
                 user.subscription_status = "past_due"
                 user.is_pro = False
                 db.session.commit()
