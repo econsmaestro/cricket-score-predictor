@@ -2735,6 +2735,17 @@ def pro_predictions():
 def pro_save_prediction():
     """Save the current prediction result for later review."""
     data = request.get_json(silent=True) or {}
+    # A double-click or retry must not save the same prediction twice: reuse an identical save from the last minute.
+    from datetime import datetime as _dt, timedelta as _td
+    recent = SavedPrediction.query.filter(
+        SavedPrediction.user_id == current_user.id,
+        SavedPrediction.venue == data.get("venue", "")[:100],
+        SavedPrediction.match_format == data.get("match_format", "")[:20],
+        SavedPrediction.predicted_score == data.get("predicted_score"),
+        SavedPrediction.created_at >= _dt.utcnow() - _td(seconds=60),
+    ).first()
+    if recent:
+        return jsonify({"ok": True, "id": recent.id, "duplicate": True})
     save = SavedPrediction(
         user_id=current_user.id,
         prediction_id=data.get("prediction_id"),
