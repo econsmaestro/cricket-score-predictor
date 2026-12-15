@@ -692,6 +692,25 @@
         <strong>Disclaimer:</strong> Actual match outcomes may vary significantly from these predictions. This tool is for entertainment purposes only and is not intended for gambling or betting.
     </div>
     
+    <!-- Save prediction (Pro) -->
+    <div class="text-center my-4" id="savePredictionSection">
+        {% if current_user.is_authenticated and current_user.has_pro %}
+        <button type="button" class="btn btn-warning fw-bold px-4" id="savePredictionBtn"
+                data-venue="{{ match_state.venue }}"
+                data-format="{{ match_state.match_format }}"
+                data-score="{{ result.predicted_final_score }}"
+                data-wickets="{{ result.predicted_wickets }}"
+                data-current="{{ match_state.current_score }}">
+            <i class="bi bi-bookmark-star me-1"></i> Save prediction
+        </button>
+        <div class="small mt-2" id="savePredictionStatus" role="status" aria-live="polite"></div>
+        {% else %}
+        <a href="{{ url_for('pricing') }}" class="btn btn-outline-warning">
+            <i class="bi bi-bookmark-star me-1"></i> Save predictions with Matchday Pro
+        </a>
+        {% endif %}
+    </div>
+
     <!-- Feedback Section -->
     <div class="feedback-section mt-4" id="feedbackSection">
         <div class="feedback-card">
@@ -943,5 +962,45 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
+</script>
+<script>
+(function() {
+    var btn = document.getElementById('savePredictionBtn');
+    if (!btn) { return; }
+    var status = document.getElementById('savePredictionStatus');
+    btn.addEventListener('click', async function() {
+        if (btn.disabled) { return; }
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Saving…';
+        try {
+            var res = await fetch('/pro/predictions/save', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    venue: btn.dataset.venue,
+                    match_format: btn.dataset.format,
+                    predicted_score: parseInt(btn.dataset.score, 10),
+                    snapshot: {
+                        venue: btn.dataset.venue,
+                        match_format: btn.dataset.format,
+                        predicted_score: parseInt(btn.dataset.score, 10),
+                        predicted_wickets: btn.dataset.wickets,
+                        current_score: btn.dataset.current
+                    }
+                })
+            });
+            var data = await res.json();
+            if (!res.ok || !data.ok) { throw new Error('save failed'); }
+            btn.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Saved';
+            status.className = 'small mt-2 text-success';
+            status.innerHTML = 'Saved to your history. <a href="/pro/predictions">View saved predictions</a>';
+        } catch (e) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-bookmark-star me-1"></i> Save prediction';
+            status.className = 'small mt-2 text-danger';
+            status.textContent = 'Could not save. Please try again.';
+        }
+    });
+})();
 </script>
 {% endblock %}
